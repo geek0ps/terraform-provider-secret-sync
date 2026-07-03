@@ -1,0 +1,6 @@
+provider_installation {
+  dev_overrides {
+    "local/gresham/secretsync" = "/home/julius/gresham/terraform-secrets-sync"
+  }
+  direct {}
+}

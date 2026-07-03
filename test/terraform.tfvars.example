@@ -1,0 +1,8 @@
+secret_reference = "op://VaultName/ItemName/field"
+# aws_secret_name = "terraform-secrets-sync/smoke-test"
+# aws_region      = "us-east-1"
+
+# Uncomment both to also test the combined-fields resource:
+# combined_username_reference = "op://VaultName/ItemName/username"
+# combined_password_reference = "op://VaultName/ItemName/password"
+# combined_secret_name        = "terraform-secrets-sync/smoke-test-combined"
