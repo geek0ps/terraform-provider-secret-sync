@@ -1,0 +1,59 @@
+version: 2
+
+project_name: terraform-provider-secretsync
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - env:
+      # CGO must stay enabled: github.com/1password/onepassword-sdk-go
+      # deliberately fails to compile for darwin/linux under CGO_ENABLED=0
+      # (see client_builder_no_cgo.go), even though we never use the
+      # cgo-only feature (WithDesktopAppIntegration). Cross-compiling with
+      # cgo needs a per-target C toolchain, so the build matrix below is
+      # kept to linux/amd64 — the platform the GitHub Actions runner builds
+      # natively, no cross-compiler needed. Broaden this once cross-cgo
+      # tooling (e.g. goreleaser-cross) is set up.
+      - CGO_ENABLED=1
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags:
+      - -trimpath
+    ldflags:
+      - '-s -w -X main.version={{.Version}} -X main.commit={{.Commit}}'
+    goos:
+      - linux
+    goarch:
+      - amd64
+    binary: '{{ .ProjectName }}_v{{ .Version }}'
+
+archives:
+  - formats: [zip]
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+
+checksum:
+  extra_files:
+    - glob: 'terraform-registry-manifest.json'
+      name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+  name_template: '{{ .ProjectName }}_{{ .Version }}_SHA256SUMS'
+  algorithm: sha256
+
+signs:
+  - artifacts: checksum
+    args:
+      - "--batch"
+      - "--local-user"
+      - "{{ .Env.GPG_FINGERPRINT }}"
+      - "--output"
+      - "${signature}"
+      - "--detach-sign"
+      - "${artifact}"
+
+release:
+  extra_files:
+    - glob: 'terraform-registry-manifest.json'
+      name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+
+changelog:
+  disable: true

@@ -6,6 +6,19 @@ Vault. Each sync is a single resource block: it carries both where to read
 the secret from (a `source` block) and where to write it to (the resource's
 own attributes), and does the read-then-write in one Create/Update.
 
+## Installation
+
+```hcl
+terraform {
+  required_providers {
+    secretsync = {
+      source  = "jomoleye-gresham/secretsync"
+      version = "~> 0.1"
+    }
+  }
+}
+```
+
 ```hcl
 resource "secretsync_aws_secret" "db" {
   name   = "prod/db/password"
@@ -83,29 +96,22 @@ See `examples/` for a full example of each resource.
 
 ## Building and testing locally
 
-This provider is not published to a registry. Build it and point Terraform at
-the local binary via a filesystem mirror:
+Once published, `terraform init` pulls this provider straight from the
+registry using the `source` address above — no local setup needed. For
+working on the provider itself, build the binary and point Terraform at it
+directly instead of a published release:
 
 ```sh
-make install
+go build -o terraform-provider-secretsync .
 ```
 
-This builds the binary and copies it to
-`~/.terraform.d/plugins/local/gresham/secretsync/0.1.0/linux_amd64/`.
-
-Then, in any Terraform config using `source = "local/gresham/secretsync"`
-(see `examples/provider/provider.tf`), run `terraform init` — Terraform will
-pick up the local mirror automatically without needing a `dev_overrides`
-block, since it's a real (if local) filesystem-mirror provider install.
-
-If you're iterating on the provider itself and want changes to take effect
-without re-running `make install` each time, use a `dev_overrides` block
-instead. Add to `~/.terraformrc`:
+Add a `dev_overrides` block to `~/.terraformrc` (or a project-local rc file,
+see `test/dev.tfrc` for an example):
 
 ```hcl
 provider_installation {
   dev_overrides {
-    "local/gresham/secretsync" = "/home/julius/gresham/terraform-secrets-sync"
+    "jomoleye-gresham/secretsync" = "/path/to/terraform-secrets-sync"
   }
   direct {}
 }
@@ -113,7 +119,20 @@ provider_installation {
 
 Then run `go build -o terraform-provider-secretsync .` before each
 `terraform plan`/`apply` — no `terraform init` needed while overrides are
-active.
+active. `make install` is also available to copy the binary into a local
+filesystem-mirror location instead, if you'd rather test through a real
+`terraform init` without touching `~/.terraformrc`.
+
+## Publishing a new release
+
+1. Bump the version and tag it: `git tag v0.1.0 && git push origin v0.1.0`.
+2. The `Release` GitHub Actions workflow (`.github/workflows/release.yml`)
+   runs GoReleaser, cross-compiles for all supported platforms, and signs the
+   checksums file with the GPG key configured via the `GPG_PRIVATE_KEY`/
+   `PASSPHRASE` repository secrets.
+3. On the [Terraform Registry](https://registry.terraform.io), publish (or
+   let it auto-sync, if already linked) the new version. First-time setup
+   needs the GPG public key added under your registry account settings.
 
 ## Known limitations / follow-ups
 

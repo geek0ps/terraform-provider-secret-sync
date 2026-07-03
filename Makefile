@@ -1,7 +1,7 @@
 GOBIN ?= $(shell go env GOPATH)/bin
 VERSION ?= 0.1.0
 OS_ARCH ?= linux_amd64
-PLUGIN_DIR := $(HOME)/.terraform.d/plugins/local/gresham/secretsync/$(VERSION)/$(OS_ARCH)
+PLUGIN_DIR := $(HOME)/.terraform.d/plugins/registry.terraform.io/jomoleye-gresham/secretsync/$(VERSION)/$(OS_ARCH)
 
 .PHONY: build fmt vet install
 
@@ -15,7 +15,8 @@ vet:
 	go vet ./...
 
 # Installs the built binary into a local filesystem mirror so Terraform can
-# find it via `source = "local/gresham/secretsync"` without a registry.
+# find it via `source = "jomoleye-gresham/secretsync"` without hitting the
+# real registry.
 install: build
 	mkdir -p $(PLUGIN_DIR)
 	cp terraform-provider-secretsync $(PLUGIN_DIR)/terraform-provider-secretsync_v$(VERSION)
