@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
+	"strings"
 
 	onepassword "github.com/1password/onepassword-sdk-go"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -26,9 +28,15 @@ type secretSourceModel struct {
 	Fields      map[string]fieldSourceModel `tfsdk:"fields"`
 }
 
+// fieldSourceModel is one entry in a "fields" map. Exactly one of
+// OnePassword, Bitwarden, Literal, or Template must be set. Template builds
+// a string from other fields already resolved in the same map, using
+// ${name} placeholders — it cannot reference another template field.
 type fieldSourceModel struct {
 	OnePassword *onePasswordSourceModel `tfsdk:"onepassword"`
 	Bitwarden   *bitwardenSourceModel   `tfsdk:"bitwarden"`
+	Literal     types.String            `tfsdk:"literal"`
+	Template    types.String            `tfsdk:"template"`
 }
 
 type onePasswordSourceModel struct {
@@ -97,9 +105,9 @@ func sourceBlock() schema.Block {
 		Attributes: map[string]schema.Attribute{
 			"fields": schema.MapNestedAttribute{
 				Optional: true,
-				Description: "Resolve several named values, each from its own onepassword or bitwarden, and " +
-					"combine them into one JSON object, e.g. {\"username\": ..., \"password\": ...}. Mutually " +
-					"exclusive with the onepassword/bitwarden blocks above.",
+				Description: "Resolve several named values and combine them into one JSON object, e.g. " +
+					"{\"username\": ..., \"password\": ...}. Mutually exclusive with the onepassword/bitwarden " +
+					"blocks above. Each entry sets exactly one of onepassword, bitwarden, literal, or template.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"onepassword": schema.SingleNestedAttribute{
@@ -109,6 +117,17 @@ func sourceBlock() schema.Block {
 						"bitwarden": schema.SingleNestedAttribute{
 							Optional:   true,
 							Attributes: bitwardenAttributes(),
+						},
+						"literal": schema.StringAttribute{
+							Optional:    true,
+							Description: "A static value used as-is, with no lookup.",
+						},
+						"template": schema.StringAttribute{
+							Optional: true,
+							Description: "A string built from other fields already defined in this same fields " +
+								"map, using ${name} placeholders, e.g. " +
+								"\"username=\\\"${username}\\\" password=\\\"${password}\\\";\". Cannot reference " +
+								"another template field.",
 						},
 					},
 				},
@@ -156,26 +175,68 @@ func resolveSource(ctx context.Context, source *secretSourceModel) (string, erro
 	}
 }
 
-// resolveFields resolves every named field independently and JSON-encodes
-// the results, e.g. {"username": "...", "password": "..."}.
+// resolveFields resolves every named field and JSON-encodes the results,
+// e.g. {"username": "...", "password": "..."}. Resolution happens in two
+// passes: onepassword/bitwarden/literal fields first, then template fields,
+// so a template can reference any field resolved in the first pass by name.
 func resolveFields(ctx context.Context, fields map[string]fieldSourceModel) (string, error) {
 	result := make(map[string]string, len(fields))
+	var templateNames []string
+
 	for name, f := range fields {
+		modes := 0
+		if f.OnePassword != nil {
+			modes++
+		}
+		if f.Bitwarden != nil {
+			modes++
+		}
+		if !f.Literal.IsNull() {
+			modes++
+		}
+		if !f.Template.IsNull() {
+			modes++
+		}
+		if modes != 1 {
+			return "", fmt.Errorf("field %q must set exactly one of onepassword, bitwarden, literal, or template", name)
+		}
+
+		if !f.Template.IsNull() {
+			templateNames = append(templateNames, name)
+			continue
+		}
+
 		var value string
 		var err error
 		switch {
-		case f.OnePassword != nil && f.Bitwarden != nil:
-			return "", fmt.Errorf("field %q must set only one of onepassword or bitwarden", name)
 		case f.OnePassword != nil:
 			value, err = resolveOnePassword(ctx, f.OnePassword)
 		case f.Bitwarden != nil:
 			value, err = resolveBitwarden(ctx, f.Bitwarden)
 		default:
-			return "", fmt.Errorf("field %q must set one of onepassword or bitwarden", name)
+			value = f.Literal.ValueString()
 		}
 		if err != nil {
 			return "", fmt.Errorf("field %q: %w", name, err)
 		}
+		result[name] = value
+	}
+
+	// Templates are rendered against a snapshot of only the non-template
+	// results computed above, and only merged in afterward — never against
+	// `result` directly while this loop runs. Otherwise, since map
+	// iteration order is random, a template could sometimes see another
+	// already-rendered template's value and sometimes not, depending on
+	// iteration order alone.
+	templateValues := make(map[string]string, len(templateNames))
+	for _, name := range templateNames {
+		value, err := renderFieldTemplate(fields[name].Template.ValueString(), result)
+		if err != nil {
+			return "", fmt.Errorf("field %q: %w", name, err)
+		}
+		templateValues[name] = value
+	}
+	for name, value := range templateValues {
 		result[name] = value
 	}
 
@@ -184,6 +245,27 @@ func resolveFields(ctx context.Context, fields map[string]fieldSourceModel) (str
 		return "", fmt.Errorf("unable to encode fields as JSON: %w", err)
 	}
 	return string(data), nil
+}
+
+var fieldTemplateRefPattern = regexp.MustCompile(`\$\{([A-Za-z0-9_]+)\}`)
+
+// renderFieldTemplate substitutes ${name} placeholders in tmpl with values
+// already resolved in the same fields map.
+func renderFieldTemplate(tmpl string, resolved map[string]string) (string, error) {
+	var missing []string
+	rendered := fieldTemplateRefPattern.ReplaceAllStringFunc(tmpl, func(match string) string {
+		name := fieldTemplateRefPattern.FindStringSubmatch(match)[1]
+		value, ok := resolved[name]
+		if !ok {
+			missing = append(missing, name)
+			return match
+		}
+		return value
+	})
+	if len(missing) > 0 {
+		return "", fmt.Errorf("references unresolved field(s): %s", strings.Join(missing, ", "))
+	}
+	return rendered, nil
 }
 
 // hashSource resolves the source and returns a hex-encoded sha256 of the
