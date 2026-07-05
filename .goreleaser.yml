@@ -1,6 +1,6 @@
 version: 2
 
-project_name: terraform-provider-secretsync
+project_name: terraform-provider-secret-sync
 
 before:
   hooks:

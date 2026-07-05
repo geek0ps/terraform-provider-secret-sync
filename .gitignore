@@ -1,4 +1,4 @@
-terraform-provider-secretsync
+terraform-provider-secret-sync
 dist/
 *.tfstate
 *.tfstate.*
