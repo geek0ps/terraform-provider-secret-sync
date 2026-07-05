@@ -15,7 +15,7 @@ Reads secrets from 1Password and Bitwarden Secrets Manager and writes them to AW
 terraform {
   required_providers {
     secretsync = {
-      source = "jomoleye-gresham/secretsync"
+      source = "geek0ps/secretsync"
     }
   }
 }
