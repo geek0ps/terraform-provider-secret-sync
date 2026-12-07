@@ -6,26 +6,55 @@ before:
   hooks:
     - go mod tidy
 
+# github.com/1password/onepassword-sdk-go needs cgo on darwin and linux (it
+# refuses to compile there with CGO_ENABLED=0, see client_builder_no_cgo.go),
+# but its C code only uses libc and dlopen. The release runs on a macOS
+# runner, so:
+#   darwin  - Apple clang, which builds both arm64 and amd64 natively
+#   linux   - zig cc, cross-compiling against glibc 2.17 so the binary runs
+#             on old distributions such as Amazon Linux 2 and CentOS 7
+#   windows - no cgo needed (the SDK builds without it on windows)
 builds:
-  - env:
-      # CGO must stay enabled: github.com/1password/onepassword-sdk-go
-      # deliberately fails to compile for darwin/linux under CGO_ENABLED=0
-      # (see client_builder_no_cgo.go), even though we never use the
-      # cgo-only feature (WithDesktopAppIntegration). Cross-compiling with
-      # cgo needs a per-target C toolchain, so the build matrix below is
-      # kept to linux/amd64 — the platform the GitHub Actions runner builds
-      # natively, no cross-compiler needed. Broaden this once cross-cgo
-      # tooling (e.g. goreleaser-cross) is set up.
+  - id: darwin
+    env:
       - CGO_ENABLED=1
     mod_timestamp: '{{ .CommitTimestamp }}'
-    flags:
-      - -trimpath
+    flags: [-trimpath]
     ldflags:
       - '-s -w -X main.version={{.Version}} -X main.commit={{.Commit}}'
-    goos:
-      - linux
-    goarch:
-      - amd64
+    goos: [darwin]
+    goarch: [amd64, arm64]
+    binary: '{{ .ProjectName }}_v{{ .Version }}'
+
+  - id: linux
+    env:
+      - CGO_ENABLED=1
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags: [-trimpath]
+    ldflags:
+      - '-s -w -X main.version={{.Version}} -X main.commit={{.Commit}}'
+    goos: [linux]
+    goarch: [amd64, arm64]
+    overrides:
+      - goos: linux
+        goarch: amd64
+        env:
+          - CC=zig cc -target x86_64-linux-gnu.2.17
+      - goos: linux
+        goarch: arm64
+        env:
+          - CC=zig cc -target aarch64-linux-gnu.2.17
+    binary: '{{ .ProjectName }}_v{{ .Version }}'
+
+  - id: windows
+    env:
+      - CGO_ENABLED=0
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags: [-trimpath]
+    ldflags:
+      - '-s -w -X main.version={{.Version}} -X main.commit={{.Commit}}'
+    goos: [windows]
+    goarch: [amd64, arm64]
     binary: '{{ .ProjectName }}_v{{ .Version }}'
 
 archives:
