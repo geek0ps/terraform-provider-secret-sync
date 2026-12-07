@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 440" width="1100" height="440" font-family="'Amazon Ember', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#232F3E"/>
+    </marker>
+    <style>
+      .tb { font-size: 13px; fill: #232F3E; font-weight: 700; }
+      .s { font-size: 11px; fill: #545B64; }
+      .grp { font-size: 12px; font-weight: 700; }
+      .line { fill: none; stroke: #232F3E; stroke-width: 1.6; marker-end: url(#arr); }
+      .lbl { font-size: 11px; fill: #232F3E; }
+    </style>
+  </defs>
+  <rect width="1100" height="440" fill="#fff"/>
+
+  <!-- Sources -->
+  <text x="20" y="34" class="grp" fill="#545B64">Source of truth</text>
+  <rect x="20" y="48" width="200" height="74" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
+  <rect x="32" y="60" width="30" height="30" rx="6" fill="#0A2D4D"/><text x="47" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">1P</text>
+  <text x="72" y="73" class="tb">1Password</text>
+  <text x="72" y="89" class="s">service account</text>
+  <text x="32" y="110" class="s">op://vault/item/field</text>
+
+  <rect x="20" y="140" width="200" height="74" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
+  <rect x="32" y="152" width="30" height="30" rx="6" fill="#175DDC"/><text x="47" y="172" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">BW</text>
+  <text x="72" y="165" class="tb">Bitwarden</text>
+  <text x="72" y="181" class="s">Secrets Manager</text>
+  <text x="32" y="202" class="s">secret UUID, via bws CLI</text>
+
+  <!-- Terraform -->
+  <rect x="290" y="48" width="250" height="166" rx="6" fill="#F4F0FF" stroke="#7B42BC" stroke-width="1.4"/>
+  <rect x="302" y="60" width="30" height="30" rx="6" fill="#7B42BC"/><text x="317" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">TF</text>
+  <text x="342" y="73" class="tb">terraform apply</text>
+  <text x="342" y="89" class="s">geek0ps/secret-sync provider</text>
+  <text x="302" y="116" class="s">secretsync_aws_secret: one block reads</text>
+  <text x="302" y="131" class="s">the source and writes to AWS</text>
+  <text x="302" y="154" class="s">fields / literal / template build a</text>
+  <text x="302" y="169" class="s">JSON secret from several sources</text>
+  <text x="302" y="194" class="s">State keeps a hash, never the value</text>
+
+  <!-- AWS -->
+  <rect x="610" y="16" width="474" height="408" fill="none" stroke="#232F3E" stroke-width="1.4"/>
+  <rect x="610" y="16" width="26" height="24" fill="#232F3E"/>
+  <text x="623" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#FF9900">aws</text>
+  <text x="644" y="33" class="grp" fill="#232F3E">AWS account · any region</text>
+
+  <rect x="630" y="56" width="250" height="110" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="630" y="56" width="40" height="22" fill="#DD344C"/><text x="650" y="71" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">SM</text>
+  <text x="678" y="72" class="tb">AWS Secrets Manager</text>
+  <text x="642" y="98" class="s">CreateSecret / UpdateSecret</text>
+  <text x="642" y="114" class="s">SecretString: plain value or JSON</text>
+  <text x="642" y="130" class="s">description, tags</text>
+  <text x="642" y="152" class="s">prod/db/credentials → {"username", …}</text>
+
+  <rect x="900" y="56" width="168" height="110" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="900" y="56" width="40" height="22" fill="#DD344C"/><text x="920" y="71" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">KMS</text>
+  <text x="948" y="72" class="tb">AWS KMS</text>
+  <text x="912" y="98" class="s">optional customer</text>
+  <text x="912" y="114" class="s">managed key via</text>
+  <text x="912" y="130" class="s">kms_key_id</text>
+
+  <rect x="630" y="186" width="438" height="86" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="630" y="186" width="40" height="22" fill="#DD344C"/><text x="650" y="201" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">IAM</text>
+  <text x="678" y="202" class="tb">AWS credentials for Terraform</text>
+  <text x="642" y="228" class="s">AWS SDK v2 default chain: env vars, SSO / named profile (profile attribute),</text>
+  <text x="642" y="244" class="s">IRSA / EKS Pod Identity, EC2 instance role, GitHub Actions OIDC role.</text>
+  <text x="642" y="260" class="s">Needs secretsmanager:CreateSecret, UpdateSecret, TagResource, DeleteSecret.</text>
+
+  <text x="630" y="302" class="grp" fill="#545B64">Consumers read from Secrets Manager</text>
+  <g>
+    <rect x="630" y="314" width="102" height="92" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
+    <rect x="630" y="314" width="40" height="22" fill="#ED7100"/><text x="650" y="329" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">ECS</text>
+    <text x="640" y="356" class="tb">ECS</text>
+    <text x="640" y="374" class="s">task definition</text>
+    <text x="640" y="390" class="s">secrets</text>
+
+    <rect x="742" y="314" width="102" height="92" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
+    <rect x="742" y="314" width="40" height="22" fill="#ED7100"/><text x="762" y="329" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">EKS</text>
+    <text x="752" y="356" class="tb">EKS</text>
+    <text x="752" y="374" class="s">External Secrets</text>
+    <text x="752" y="390" class="s">or CSI driver</text>
+
+    <rect x="854" y="314" width="102" height="92" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
+    <rect x="854" y="314" width="40" height="22" fill="#ED7100"/><text x="874" y="329" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">λ</text>
+    <text x="864" y="356" class="tb">Lambda</text>
+    <text x="864" y="374" class="s">Parameters and</text>
+    <text x="864" y="390" class="s">Secrets extension</text>
+
+    <rect x="966" y="314" width="102" height="92" fill="#fff" stroke="#545B64" stroke-width="1.4"/>
+    <rect x="966" y="314" width="40" height="22" fill="#545B64"/><text x="986" y="329" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">SDK</text>
+    <text x="976" y="356" class="tb">Apps</text>
+    <text x="976" y="374" class="s">GetSecretValue</text>
+    <text x="976" y="390" class="s">via the SDK</text>
+  </g>
+
+  <!-- Other destinations -->
+  <rect x="290" y="300" width="250" height="70" rx="6" fill="#fff" stroke="#879196" stroke-dasharray="4 3"/>
+  <text x="302" y="322" class="tb" fill="#545B64">Also supported</text>
+  <text x="302" y="342" class="s">secretsync_azure_secret → Azure Key Vault</text>
+  <text x="302" y="358" class="s">secretsync_oci_secret → OCI Vault</text>
+
+  <!-- flows -->
+  <path d="M220 85 L288 110" class="line"/>
+  <path d="M220 177 L288 152" class="line"/>
+  <text x="228" y="136" class="lbl">read</text>
+  <path d="M540 110 L628 110" class="line"/>
+  <text x="552" y="100" class="lbl">push</text>
+  <path d="M880 110 L898 110" class="line" marker-start="url(#arr)"/>
+  <path d="M415 214 L415 298" class="line" stroke-dasharray="4 3"/>
+</svg>
