@@ -62,8 +62,9 @@ func (r *GCPSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Optional: true,
 				Computed: true,
 				Default:  booldefault.StaticBool(true),
-				Description: "Disable the previous version after adding a new one, so only one version stays enabled " +
-					"(and billed). Disabled versions can be re-enabled. Defaults to true.",
+				Description: "After adding a new version, disable every other enabled version, so only one stays enabled " +
+					"(and billed). This includes versions that existed before Terraform adopted the secret. " +
+					"Disabled versions can be re-enabled. Defaults to true.",
 			},
 			"credentials": rschema.StringAttribute{
 				Optional:    true,
@@ -84,7 +85,8 @@ func (m *gcpSecretModel) secretName() string {
 	return fmt.Sprintf("projects/%s/secrets/%s", url.PathEscape(m.Project.ValueString()), url.PathEscape(m.SecretID.ValueString()))
 }
 
-func (r *GCPSecretResource) push(ctx context.Context, m *gcpSecretModel, value string, isCreate bool) error {
+func (r *GCPSecretResource) push(ctx context.Context, m, prior *gcpSecretModel, value string) error {
+	isCreate := prior == nil
 	client, err := gcpClient(ctx, m.Credentials.ValueString())
 	if err != nil {
 		return err
@@ -126,16 +128,49 @@ func (r *GCPSecretResource) push(ctx context.Context, m *gcpSecretModel, value s
 		return err
 	}
 
-	previous := m.Version.ValueString()
-	if m.DisablePreviousVersions.ValueBool() && previous != "" && previous != added.Name {
-		if err := gcpDo(ctx, client, http.MethodPost, previous+":disable", map[string]any{}, nil); err != nil && !isGCPStatus(err, http.StatusNotFound) {
-			return fmt.Errorf("new version added, but disabling %s failed: %w", previous, err)
+	if m.DisablePreviousVersions.ValueBool() {
+		if err := disableOtherVersions(ctx, client, name, added.Name); err != nil {
+			return fmt.Errorf("new version %s added, but %w", added.Name, err)
 		}
 	}
 
 	m.ID = tftypes.StringValue(name)
 	m.Version = tftypes.StringValue(added.Name)
 	return nil
+}
+
+// disableOtherVersions disables every enabled version except keep. Listing
+// rather than tracking the last version also covers versions that existed
+// before the secret was adopted, or were added outside Terraform.
+func disableOtherVersions(ctx context.Context, client *http.Client, secret, keep string) error {
+	pageToken := ""
+	for {
+		var page struct {
+			Versions []struct {
+				Name string `json:"name"`
+			} `json:"versions"`
+			NextPageToken string `json:"nextPageToken"`
+		}
+		path := secret + "/versions?filter=" + url.QueryEscape("state:ENABLED") + "&pageSize=100"
+		if pageToken != "" {
+			path += "&pageToken=" + url.QueryEscape(pageToken)
+		}
+		if err := gcpDo(ctx, client, http.MethodGet, path, nil, &page); err != nil {
+			return fmt.Errorf("listing versions failed: %w", err)
+		}
+		for _, v := range page.Versions {
+			if v.Name == keep {
+				continue
+			}
+			if err := gcpDo(ctx, client, http.MethodPost, v.Name+":disable", map[string]any{}, nil); err != nil && !isGCPStatus(err, http.StatusNotFound) {
+				return fmt.Errorf("disabling %s failed: %w", v.Name, err)
+			}
+		}
+		if page.NextPageToken == "" {
+			return nil
+		}
+		pageToken = page.NextPageToken
+	}
 }
 
 func (r *GCPSecretResource) remove(ctx context.Context, m *gcpSecretModel) error {
@@ -150,27 +185,9 @@ func (r *GCPSecretResource) remove(ctx context.Context, m *gcpSecretModel) error
 	return err
 }
 
-// Update needs the previous version from state, which the plan doesn't carry.
 func (r *GCPSecretResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var state gcpSecretModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	syncUpdate[gcpSecretModel](ctx, gcpUpdater{r, state.Version}, req, resp, "GCP secret")
+	syncUpdate[gcpSecretModel](ctx, r, req, resp, "GCP secret")
 }
-
-type gcpUpdater struct {
-	r        *GCPSecretResource
-	previous tftypes.String
-}
-
-func (u gcpUpdater) push(ctx context.Context, m *gcpSecretModel, value string, isCreate bool) error {
-	m.Version = u.previous
-	return u.r.push(ctx, m, value, isCreate)
-}
-
-func (u gcpUpdater) remove(ctx context.Context, m *gcpSecretModel) error { return u.r.remove(ctx, m) }
 
 func (r *GCPSecretResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	syncCreate[gcpSecretModel](ctx, r, req, resp, "GCP secret")

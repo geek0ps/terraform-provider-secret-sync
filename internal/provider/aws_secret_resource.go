@@ -138,7 +138,8 @@ func tagsToAWS(ctx context.Context, tags tftypes.Map) ([]types.Tag, error) {
 	return result, nil
 }
 
-func (r *AWSSecretResource) push(ctx context.Context, data *awsSecretModel, isCreate bool) error {
+func (r *AWSSecretResource) push(ctx context.Context, data, prior *awsSecretModel) error {
+	isCreate := prior == nil
 	value, err := resolveSource(ctx, data.Source)
 	if err != nil {
 		return err
@@ -159,10 +160,10 @@ func (r *AWSSecretResource) push(ctx context.Context, data *awsSecretModel, isCr
 			if _, rerr := client.RestoreSecret(ctx, &secretsmanager.RestoreSecretInput{SecretId: aws.String(name)}); rerr != nil {
 				return fmt.Errorf("secret %q is scheduled for deletion and could not be restored: %w", name, rerr)
 			}
-			arn, err = r.update(ctx, client, data, value)
+			arn, err = r.update(ctx, client, data, nil, value)
 		}
 	} else {
-		arn, err = r.update(ctx, client, data, value)
+		arn, err = r.update(ctx, client, data, prior, value)
 	}
 	if err != nil {
 		return err
@@ -203,7 +204,11 @@ func (r *AWSSecretResource) create(ctx context.Context, client *secretsmanager.C
 	return aws.ToString(out.ARN), nil
 }
 
-func (r *AWSSecretResource) update(ctx context.Context, client *secretsmanager.Client, data *awsSecretModel, value string) (string, error) {
+// update writes a new value and brings tags in line with the configuration.
+// prior is the state before this change (nil after a restore), used to
+// remove tags that were dropped from the configuration. Tags added outside
+// Terraform are left alone.
+func (r *AWSSecretResource) update(ctx context.Context, client *secretsmanager.Client, data, prior *awsSecretModel, value string) (string, error) {
 	input := &secretsmanager.UpdateSecretInput{
 		SecretId:     aws.String(data.Name.ValueString()),
 		SecretString: aws.String(value),
@@ -219,13 +224,30 @@ func (r *AWSSecretResource) update(ctx context.Context, client *secretsmanager.C
 		return "", err
 	}
 
-	if tags, err := tagsToAWS(ctx, data.Tags); err == nil && len(tags) > 0 {
-		_, _ = client.TagResource(ctx, &secretsmanager.TagResourceInput{
+	arn := aws.ToString(out.ARN)
+	tags, err := tagsToAWS(ctx, data.Tags)
+	if err != nil {
+		return arn, fmt.Errorf("invalid tags: %w", err)
+	}
+	if len(tags) > 0 {
+		if _, err := client.TagResource(ctx, &secretsmanager.TagResourceInput{
 			SecretId: aws.String(data.Name.ValueString()),
 			Tags:     tags,
-		})
+		}); err != nil {
+			return arn, fmt.Errorf("secret value updated, but setting tags failed: %w", err)
+		}
 	}
-	return aws.ToString(out.ARN), nil
+	if prior != nil {
+		if removed := removedKeys(stringMap(ctx, prior.Tags), stringMap(ctx, data.Tags)); len(removed) > 0 {
+			if _, err := client.UntagResource(ctx, &secretsmanager.UntagResourceInput{
+				SecretId: aws.String(data.Name.ValueString()),
+				TagKeys:  removed,
+			}); err != nil {
+				return arn, fmt.Errorf("secret value updated, but removing tags failed: %w", err)
+			}
+		}
+	}
+	return arn, nil
 }
 
 // isScheduledForDeletion reports whether CreateSecret failed because a secret
@@ -278,7 +300,7 @@ func (r *AWSSecretResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
-	if err := r.push(ctx, &data, true); err != nil {
+	if err := r.push(ctx, &data, nil); err != nil {
 		resp.Diagnostics.AddError("Unable to Create AWS Secret", err.Error())
 		return
 	}
@@ -296,24 +318,22 @@ func (r *AWSSecretResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	hash, err := hashSource(ctx, data.Source)
-	if err != nil {
-		resp.Diagnostics.AddError("Unable to Resolve Source", err.Error())
-		return
+	if hash, ok := refreshSourceHash(ctx, data.Source, &resp.Diagnostics); ok {
+		data.SourceValueHash = tftypes.StringValue(hash)
 	}
-	data.SourceValueHash = tftypes.StringValue(hash)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
 func (r *AWSSecretResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data awsSecretModel
+	var data, prior awsSecretModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	if err := r.push(ctx, &data, false); err != nil {
+	if err := r.push(ctx, &data, &prior); err != nil {
 		resp.Diagnostics.AddError("Unable to Update AWS Secret", err.Error())
 		return
 	}

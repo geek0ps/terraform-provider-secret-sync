@@ -27,7 +27,7 @@ values over 8 KB.
 |---|---|
 | Create | `PutParameter` without overwrite, with `tags`. Fails if the parameter already exists. |
 | Source value changes | `PutParameter` with overwrite, which adds a parameter version. `version` holds the new number. |
-| `description`, `kms_key_id`, `tier` or `tags` change | Updated in place, together with the value. Tags are added or changed with `AddTagsToResource`; removing a key from `tags` does not remove that tag. |
+| `description`, `kms_key_id`, `tier` or `tags` change | Updated in place, together with the value. Tags in `tags` are set, and tags removed from `tags` since the last apply are removed. Tags added outside Terraform are left alone. |
 | `name` or `region` change | The parameter is replaced. |
 | Destroy | `DeleteParameter`. Parameter Store has no recovery window, so the parameter and its history are gone. A parameter that is already gone is ignored. |
 
@@ -46,6 +46,7 @@ value size. Moving from `Advanced` back to `Standard` is not allowed by AWS.
       "Action": [
         "ssm:PutParameter",
         "ssm:AddTagsToResource",
+        "ssm:RemoveTagsFromResource",
         "ssm:DeleteParameter"
       ],
       "Resource": "arn:aws:ssm:*:123456789012:parameter/prod/*"

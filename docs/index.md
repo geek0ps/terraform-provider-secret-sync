@@ -58,7 +58,10 @@ read from one cloud or account and write to another.
 
 1. **Plan.** Terraform calls `Read()`, which resolves the `source` block,
    hashes the value and stores the hash in `source_value_hash`. If the source
-   value changed since the last apply, the plan shows an update.
+   value changed since the last apply, the plan shows an update. If the
+   source can't be read (for example in a plan-only CI job without source
+   credentials), the plan warns and assumes nothing changed upstream, instead
+   of failing.
 2. **Apply.** `Create` or `Update` resolves the source once more and writes the
    value to the destination.
 3. **Destroy.** `Delete` removes the secret from the destination. Where the

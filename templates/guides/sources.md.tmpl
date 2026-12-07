@@ -117,12 +117,15 @@ Vault offers three ways to log in. The first one configured wins:
 | Method | Set | Best for |
 |---|---|---|
 | AppRole | `approle_role_id`, plus `approle_secret_id` or `VAULT_APPROLE_SECRET_ID`. `approle_mount` defaults to `approle`. | CI systems outside AWS |
-| AWS IAM | `aws_auth_role`. `aws_auth_mount` defaults to `aws`; set `aws_auth_server_id` if the Vault role requires that header. | Anything with AWS credentials: no Vault secret to distribute |
+| AWS IAM | `aws_auth_role`. `aws_auth_mount` defaults to `aws`; set `aws_auth_server_id` if the Vault role requires that header, and `aws_auth_region` if Vault's AWS auth uses a regional STS endpoint. | Anything with AWS credentials: no Vault secret to distribute |
 | Token | `token`, or `VAULT_TOKEN` | Local use after `vault login` |
 
 With AWS IAM auth, the provider signs an `sts:GetCallerIdentity` request with
 the AWS SDK default credentials and Vault checks it against the bound IAM
-principal. Configure the Vault side with:
+principal. The request goes to the global STS endpoint by default. If Vault's
+AWS auth mount is configured with `sts_endpoint` and `sts_region` (common in
+private VPCs without internet access), set `aws_auth_region` to the same
+region so the signature matches. Configure the Vault side with:
 
 ```sh
 vault auth enable aws

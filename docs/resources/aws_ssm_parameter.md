@@ -49,7 +49,7 @@ resource "secretsync_aws_ssm_parameter" "db_password" {
 |---|---|
 | Create | `PutParameter` without overwrite, with `tags`. Fails if the parameter already exists. |
 | Source value changes | `PutParameter` with overwrite, which adds a parameter version. `version` holds the new number. |
-| `description`, `kms_key_id`, `tier` or `tags` change | Updated in place, together with the value. Tags are added or changed with `AddTagsToResource`; removing a key from `tags` does not remove that tag. |
+| `description`, `kms_key_id`, `tier` or `tags` change | Updated in place, together with the value. Tags in `tags` are set, and tags removed from `tags` since the last apply are removed. Tags added outside Terraform are left alone. |
 | `name` or `region` change | The parameter is replaced. |
 | Destroy | `DeleteParameter`. Parameter Store has no recovery window, so the parameter and its history are gone. A parameter that is already gone is ignored. |
 
@@ -68,6 +68,7 @@ value size. Moving from `Advanced` back to `Standard` is not allowed by AWS.
       "Action": [
         "ssm:PutParameter",
         "ssm:AddTagsToResource",
+        "ssm:RemoveTagsFromResource",
         "ssm:DeleteParameter"
       ],
       "Resource": "arn:aws:ssm:*:123456789012:parameter/prod/*"
@@ -268,6 +269,7 @@ Optional:
 - `approle_role_id` (String) Log in with AppRole using this role ID.
 - `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
 - `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_region` (String) Sign the AWS IAM login against this region's STS endpoint (https://sts.<region>.amazonaws.com) instead of the global one. Set it to match the sts_endpoint and sts_region configured on Vault's AWS auth mount.
 - `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
 - `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
 - `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.
@@ -309,6 +311,7 @@ Optional:
 - `approle_role_id` (String) Log in with AppRole using this role ID.
 - `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
 - `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_region` (String) Sign the AWS IAM login against this region's STS endpoint (https://sts.<region>.amazonaws.com) instead of the global one. Set it to match the sts_endpoint and sts_region configured on Vault's AWS auth mount.
 - `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
 - `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
 - `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.

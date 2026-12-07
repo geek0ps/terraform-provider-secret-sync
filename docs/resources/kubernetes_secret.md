@@ -271,6 +271,7 @@ Optional:
 - `approle_role_id` (String) Log in with AppRole using this role ID.
 - `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
 - `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_region` (String) Sign the AWS IAM login against this region's STS endpoint (https://sts.<region>.amazonaws.com) instead of the global one. Set it to match the sts_endpoint and sts_region configured on Vault's AWS auth mount.
 - `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
 - `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
 - `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.
@@ -312,6 +313,7 @@ Optional:
 - `approle_role_id` (String) Log in with AppRole using this role ID.
 - `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
 - `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_region` (String) Sign the AWS IAM login against this region's STS endpoint (https://sts.<region>.amazonaws.com) instead of the global one. Set it to match the sts_endpoint and sts_region configured on Vault's AWS auth mount.
 - `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
 - `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
 - `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.

@@ -41,7 +41,7 @@ resource "secretsync_gcp_secret" "db_credentials" {
 | Action | What happens |
 |---|---|
 | Create | Creates the secret with `labels` and the replication policy, then adds the value as the first version. If a secret with that ID already exists, it is adopted: its labels are set and a new version is added. |
-| Source value changes | Adds a new version. With `disable_previous_versions = true` (the default), the version from the last apply is disabled, so only one version stays enabled and billed. |
+| Source value changes | Adds a new version. With `disable_previous_versions = true` (the default), every other enabled version is disabled, including ones from before Terraform adopted the secret, so only one version stays enabled and billed. |
 | `labels` change | Labels are replaced to match the configuration, then a new version is added. |
 | `project`, `secret_id` or `locations` change | The secret is replaced. |
 | Destroy | Deletes the secret and all its versions. Secret Manager has no recovery window. A secret that is already gone is ignored. |
@@ -59,7 +59,8 @@ The identity running Terraform needs, on the project or the secret:
 
 - `secretmanager.secrets.create`, `secretmanager.secrets.update` and
   `secretmanager.secrets.delete`
-- `secretmanager.versions.add` and `secretmanager.versions.disable`
+- `secretmanager.versions.add`, `secretmanager.versions.list` and
+  `secretmanager.versions.disable`
 
 `roles/secretmanager.admin` covers all of these. Workloads that read the
 secret need `roles/secretmanager.secretAccessor`.
@@ -88,7 +89,7 @@ identity federation in CI, so no key file is needed.
 ### Optional
 
 - `credentials` (String, Sensitive) Service account key JSON. Falls back to Application Default Credentials.
-- `disable_previous_versions` (Boolean) Disable the previous version after adding a new one, so only one version stays enabled (and billed). Disabled versions can be re-enabled. Defaults to true.
+- `disable_previous_versions` (Boolean) After adding a new version, disable every other enabled version, so only one stays enabled (and billed). This includes versions that existed before Terraform adopted the secret. Disabled versions can be re-enabled. Defaults to true.
 - `labels` (Map of String) Labels to set on the secret. Keys and values must follow GCP label rules (lowercase letters, digits, - and _).
 - `locations` (List of String) Regions for user-managed replication, e.g. ["europe-west2"]. If unset, Google replicates automatically. Changing it replaces the secret.
 - `source` (Block, Optional) Where to read the secret value from. Exactly one of onepassword, bitwarden, aws_secretsmanager, aws_ssm, vault, gcp_secret_manager, azure_key_vault, or fields must be set. (see [below for nested schema](#nestedblock--source))
@@ -253,6 +254,7 @@ Optional:
 - `approle_role_id` (String) Log in with AppRole using this role ID.
 - `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
 - `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_region` (String) Sign the AWS IAM login against this region's STS endpoint (https://sts.<region>.amazonaws.com) instead of the global one. Set it to match the sts_endpoint and sts_region configured on Vault's AWS auth mount.
 - `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
 - `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
 - `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.
@@ -294,6 +296,7 @@ Optional:
 - `approle_role_id` (String) Log in with AppRole using this role ID.
 - `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
 - `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_region` (String) Sign the AWS IAM login against this region's STS endpoint (https://sts.<region>.amazonaws.com) instead of the global one. Set it to match the sts_endpoint and sts_region configured on Vault's AWS auth mount.
 - `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
 - `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
 - `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.

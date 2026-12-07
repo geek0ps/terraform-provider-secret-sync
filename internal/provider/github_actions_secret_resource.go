@@ -145,7 +145,7 @@ func sealForGitHub(publicKeyB64, value string) (string, error) {
 	return base64.StdEncoding.EncodeToString(sealed), nil
 }
 
-func (r *GitHubActionsSecretResource) push(ctx context.Context, m *gitHubActionsSecretModel, value string, _ bool) error {
+func (r *GitHubActionsSecretResource) push(ctx context.Context, m, _ *gitHubActionsSecretModel, value string) error {
 	var key struct {
 		KeyID string `json:"key_id"`
 		Key   string `json:"key"`

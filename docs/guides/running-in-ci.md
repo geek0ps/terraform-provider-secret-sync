@@ -96,6 +96,13 @@ The same pattern works anywhere:
 | ECS task or EC2 | Task role or instance profile | Vault with AWS IAM auth, or an SSM parameter read by `aws_ssm` |
 | Google Cloud | Workload identity federation to AWS | Application Default Credentials for `gcp_secret_manager` |
 
+## Plan-only jobs
+
+A pull request job that only runs `terraform plan` doesn't need source
+credentials. Without them, each resource warns that its source wasn't read
+and the plan assumes nothing changed upstream; changes to the configuration
+itself still show. The apply job does need them.
+
 ## Keep plaintext tokens out of state
 
 Pass source tokens as environment variables, as above, rather than as

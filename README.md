@@ -222,6 +222,7 @@ The minimum policy for the identity running Terraform, scoped to a name prefix:
         "secretsmanager:UpdateSecret",
         "secretsmanager:RestoreSecret",
         "secretsmanager:TagResource",
+        "secretsmanager:UntagResource",
         "secretsmanager:DeleteSecret"
       ],
       "Resource": "arn:aws:secretsmanager:*:123456789012:secret:prod/*"
@@ -230,7 +231,7 @@ The minimum policy for the identity running Terraform, scoped to a name prefix:
 }
 ```
 
-For `secretsync_aws_ssm_parameter`, the equivalent actions are `ssm:PutParameter`, `ssm:AddTagsToResource` and `ssm:DeleteParameter` on `arn:aws:ssm:*:123456789012:parameter/prod/*`. Reading from the `aws_secretsmanager` or `aws_ssm` sources needs `secretsmanager:GetSecretValue` or `ssm:GetParameter`.
+For `secretsync_aws_ssm_parameter`, the equivalent actions are `ssm:PutParameter`, `ssm:AddTagsToResource`, `ssm:RemoveTagsFromResource` and `ssm:DeleteParameter` on `arn:aws:ssm:*:123456789012:parameter/prod/*`. Reading from the `aws_secretsmanager` or `aws_ssm` sources needs `secretsmanager:GetSecretValue` or `ssm:GetParameter`.
 
 If you set `kms_key_id` to a customer managed key, the same identity also needs `kms:GenerateDataKey` and `kms:Decrypt` on that key, and so does every workload that reads the secret.
 
@@ -317,7 +318,4 @@ filesystem-mirror location instead, if you'd rather test through a real
 - `secretsync_aws_ssm_parameter` refuses to take over a parameter that
   already exists; delete it by hand first. `secretsync_gcp_secret`
   does adopt an existing secret with the same ID.
-- Release builds are `linux/amd64` only for now (see `.goreleaser.yml`): the
-  1Password SDK refuses to cross-compile under `CGO_ENABLED=0`, so broadening
-  platform coverage needs either `goreleaser-cross` or a native-runner build
-  matrix.
+- Release builds cover macOS, Linux and Windows on amd64 and arm64. Linux builds need glibc 2.17 or later (Alpine/musl is not supported), because the 1Password SDK uses cgo.

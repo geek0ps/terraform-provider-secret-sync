@@ -153,12 +153,9 @@ func (r *OCISecretResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	hash, err := hashSource(ctx, data.Source)
-	if err != nil {
-		resp.Diagnostics.AddError("Unable to Resolve Source", err.Error())
-		return
+	if hash, ok := refreshSourceHash(ctx, data.Source, &resp.Diagnostics); ok {
+		data.SourceValueHash = tftypes.StringValue(hash)
 	}
-	data.SourceValueHash = tftypes.StringValue(hash)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

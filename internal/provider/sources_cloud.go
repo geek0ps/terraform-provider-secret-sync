@@ -63,6 +63,7 @@ type vaultSourceModel struct {
 	AWSAuthRole     types.String `tfsdk:"aws_auth_role"`
 	AWSAuthMount    types.String `tfsdk:"aws_auth_mount"`
 	AWSAuthServerID types.String `tfsdk:"aws_auth_server_id"`
+	AWSAuthRegion   types.String `tfsdk:"aws_auth_region"`
 }
 
 type gcpSecretManagerSourceModel struct {
@@ -171,6 +172,11 @@ func vaultSourceAttributes() map[string]schema.Attribute {
 		"aws_auth_server_id": schema.StringAttribute{
 			Optional:    true,
 			Description: "Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.",
+		},
+		"aws_auth_region": schema.StringAttribute{
+			Optional: true,
+			Description: "Sign the AWS IAM login against this region's STS endpoint (https://sts.<region>.amazonaws.com) " +
+				"instead of the global one. Set it to match the sts_endpoint and sts_region configured on Vault's AWS auth mount.",
 		},
 	}
 }
@@ -369,7 +375,7 @@ func vaultToken(ctx context.Context, cfg *vaultSourceModel, address, namespace s
 		return vaultClientToken(out)
 
 	case cfg.AWSAuthRole.ValueString() != "":
-		login, err := vaultAWSLoginData(ctx, cfg.AWSAuthRole.ValueString(), cfg.AWSAuthServerID.ValueString())
+		login, err := vaultAWSLoginData(ctx, cfg.AWSAuthRole.ValueString(), cfg.AWSAuthServerID.ValueString(), cfg.AWSAuthRegion.ValueString())
 		if err != nil {
 			return "", err
 		}
@@ -391,8 +397,22 @@ func vaultToken(ctx context.Context, cfg *vaultSourceModel, address, namespace s
 
 // vaultAWSLoginData builds the body for Vault's AWS IAM auth: a signed
 // sts:GetCallerIdentity request that Vault replays to prove who we are.
-func vaultAWSLoginData(ctx context.Context, role, serverID string) (map[string]string, error) {
-	cfg, err := awsConfig(ctx, "us-east-1", "", "")
+// stsEndpoint returns the STS URL and signing region for Vault AWS IAM
+// login: the global endpoint (signed for us-east-1) unless a region is set.
+func stsEndpoint(region string) (endpoint, signingRegion string) {
+	if region == "" {
+		return "https://sts.amazonaws.com/", "us-east-1"
+	}
+	host := "sts." + region + ".amazonaws.com"
+	if strings.HasPrefix(region, "cn-") {
+		host += ".cn"
+	}
+	return "https://" + host + "/", region
+}
+
+func vaultAWSLoginData(ctx context.Context, role, serverID, region string) (map[string]string, error) {
+	endpoint, signingRegion := stsEndpoint(region)
+	cfg, err := awsConfig(ctx, signingRegion, "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -401,7 +421,6 @@ func vaultAWSLoginData(ctx context.Context, role, serverID string) (map[string]s
 		return nil, fmt.Errorf("vault AWS IAM login needs AWS credentials: %w", err)
 	}
 	body := "Action=GetCallerIdentity&Version=2011-06-15"
-	endpoint := "https://sts.amazonaws.com/"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -411,7 +430,7 @@ func vaultAWSLoginData(ctx context.Context, role, serverID string) (map[string]s
 		req.Header.Set("X-Vault-AWS-IAM-Server-ID", serverID)
 	}
 	sum := sha256Hex([]byte(body))
-	if err := v4.NewSigner().SignHTTP(ctx, creds, req, sum, "sts", "us-east-1", time.Now()); err != nil {
+	if err := v4.NewSigner().SignHTTP(ctx, creds, req, sum, "sts", signingRegion, time.Now()); err != nil {
 		return nil, fmt.Errorf("signing sts:GetCallerIdentity: %w", err)
 	}
 	headers, err := json.Marshal(req.Header)

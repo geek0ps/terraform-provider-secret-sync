@@ -87,6 +87,7 @@ The trust policy is the same as the reader's. Permissions:
       "secretsmanager:UpdateSecret",
       "secretsmanager:RestoreSecret",
       "secretsmanager:TagResource",
+      "secretsmanager:UntagResource",
       "secretsmanager:DeleteSecret"
     ],
     "Resource": "arn:aws:secretsmanager:eu-west-2:222222222222:secret:prod/*"

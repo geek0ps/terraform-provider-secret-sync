@@ -89,7 +89,8 @@ func (r *AWSSSMParameterResource) client(ctx context.Context, m *awsSSMParameter
 	return ssm.NewFromConfig(cfg), cfg, nil
 }
 
-func (r *AWSSSMParameterResource) push(ctx context.Context, m *awsSSMParameterModel, value string, isCreate bool) error {
+func (r *AWSSSMParameterResource) push(ctx context.Context, m, prior *awsSSMParameterModel, value string) error {
+	isCreate := prior == nil
 	client, cfg, err := r.client(ctx, m)
 	if err != nil {
 		return err
@@ -130,6 +131,15 @@ func (r *AWSSSMParameterResource) push(ctx context.Context, m *awsSSMParameterMo
 		}
 		if _, err := client.AddTagsToResource(ctx, in); err != nil {
 			return fmt.Errorf("parameter updated but tagging failed: %w", err)
+		}
+	}
+	if !isCreate {
+		if removed := removedKeys(stringMap(ctx, prior.Tags), tags); len(removed) > 0 {
+			if _, err := client.RemoveTagsFromResource(ctx, &ssm.RemoveTagsFromResourceInput{
+				ResourceId: aws.String(name), ResourceType: ssmtypes.ResourceTypeForTaggingParameter, TagKeys: removed,
+			}); err != nil {
+				return fmt.Errorf("parameter updated but removing tags failed: %w", err)
+			}
 		}
 	}
 

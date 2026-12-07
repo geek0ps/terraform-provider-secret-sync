@@ -77,7 +77,7 @@ func TestGitHubActionsSecretPush(t *testing.T) {
 		Token: tftypes.StringValue("tok"), APIURL: tftypes.StringValue(srv.URL),
 	}
 	r := &GitHubActionsSecretResource{}
-	if err := r.push(context.Background(), m, "s3cret", true); err != nil {
+	if err := r.push(context.Background(), m, nil, "s3cret"); err != nil {
 		t.Fatal(err)
 	}
 	if paths[1] != "PUT /repos/geek0ps/app/environments/prod/secrets/DB_PASSWORD" {
@@ -117,6 +117,18 @@ func TestGCPSecretPush(t *testing.T) {
 			raw, _ := base64.StdEncoding.DecodeString(body.Payload.Data)
 			added = append(added, string(raw))
 			_, _ = w.Write([]byte(`{"name":"projects/p1/secrets/db/versions/` + string(rune('0'+len(added))) + `"}`))
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/versions"):
+			if r.URL.Query().Get("filter") != "state:ENABLED" {
+				t.Errorf("versions listed without the ENABLED filter: %s", r.URL.RawQuery)
+			}
+			// Page 1: a version from before adoption plus the latest one.
+			// Page 2: the version written by the previous push.
+			if r.URL.Query().Get("pageToken") == "" {
+				latest := `projects/p1/secrets/db/versions/` + string(rune('0'+len(added)))
+				_, _ = w.Write([]byte(`{"versions":[{"name":"projects/p1/secrets/db/versions/0"},{"name":"` + latest + `"}],"nextPageToken":"p2"}`))
+			} else {
+				_, _ = w.Write([]byte(`{"versions":[{"name":"projects/p1/secrets/db/versions/1"}]}`))
+			}
 		case r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNotFound)
 		default:
@@ -130,22 +142,33 @@ func TestGCPSecretPush(t *testing.T) {
 		DisablePreviousVersions: tftypes.BoolValue(true), Version: tftypes.StringNull(),
 	}
 	r := &GCPSecretResource{}
-	if err := r.push(context.Background(), m, "v1", true); err != nil {
+	if err := r.push(context.Background(), m, nil, "v1"); err != nil {
 		t.Fatal(err)
 	}
 	if m.Version.ValueString() != "projects/p1/secrets/db/versions/1" {
 		t.Fatalf("version = %q", m.Version.ValueString())
 	}
 	calls = nil
-	if err := r.push(context.Background(), m, "v2", false); err != nil {
+	if err := r.push(context.Background(), m, m, "v2"); err != nil {
 		t.Fatal(err)
 	}
 	if added[1] != "v2" {
 		t.Fatalf("added = %v", added)
 	}
-	want := "POST /v1/projects/p1/secrets/db/versions/1:disable"
-	if calls[len(calls)-1] != want {
-		t.Fatalf("expected previous version disabled, calls = %v", calls)
+	var disabled []string
+	for _, c := range calls {
+		if strings.HasSuffix(c, ":disable") {
+			disabled = append(disabled, c)
+		}
+	}
+	// Both the pre-adoption version and the previous one are disabled, across
+	// pages; the new version 2 is kept.
+	want := []string{
+		"POST /v1/projects/p1/secrets/db/versions/0:disable",
+		"POST /v1/projects/p1/secrets/db/versions/1:disable",
+	}
+	if strings.Join(disabled, ",") != strings.Join(want, ",") {
+		t.Fatalf("disabled = %v, want %v", disabled, want)
 	}
 	if err := r.remove(context.Background(), m); err != nil {
 		t.Fatalf("delete of a missing secret should succeed: %v", err)
@@ -174,7 +197,7 @@ func TestKubernetesSecretPush(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.push(ctx, m, value, true); err != nil {
+	if err := r.push(ctx, m, nil, value); err != nil {
 		t.Fatal(err)
 	}
 	s, err := client.CoreV1().Secrets("apps").Get(ctx, "db", metav1.GetOptions{})
@@ -190,7 +213,7 @@ func TestKubernetesSecretPush(t *testing.T) {
 
 	// A single-value source replaces the data with one key.
 	m.Source = &secretSourceModel{Fields: nil}
-	if err := r.push(ctx, m, "token-value", false); err != nil {
+	if err := r.push(ctx, m, m, "token-value"); err != nil {
 		t.Fatal(err)
 	}
 	s, _ = client.CoreV1().Secrets("apps").Get(ctx, "db", metav1.GetOptions{})

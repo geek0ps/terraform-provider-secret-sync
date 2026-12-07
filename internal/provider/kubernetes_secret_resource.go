@@ -132,7 +132,7 @@ func secretData(m *kubernetesSecretModel, value string) (map[string][]byte, erro
 	return map[string][]byte{m.Key.ValueString(): []byte(value)}, nil
 }
 
-func (r *KubernetesSecretResource) push(ctx context.Context, m *kubernetesSecretModel, value string, isCreate bool) error {
+func (r *KubernetesSecretResource) push(ctx context.Context, m, _ *kubernetesSecretModel, value string) error {
 	client, err := kubeClient(m.KubeconfigPath.ValueString(), m.KubeContext.ValueString())
 	if err != nil {
 		return err
