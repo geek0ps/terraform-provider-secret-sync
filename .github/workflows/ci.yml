@@ -50,4 +50,36 @@ jobs:
           grep -q 'ELF 64-bit LSB executable, ARM aarch64' files.txt
           grep -q 'PE32+ executable.*x86-64' files.txt
           grep -q 'PE32+ executable.*Aarch64' files.txt
-          ./dist/darwin_darwin_arm64*/terraform-provider-secret-sync_v* --help 2>&1 | head -3 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries
+          path: dist/*/terraform-provider-secret-sync_v*
+          retention-days: 3
+
+  # Start each binary on its own OS. Run directly, a Terraform provider
+  # prints that it is a plugin and exits; getting that far proves it loads,
+  # including the cgo-linked libc on Linux.
+  run:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, dir: linux_linux_amd64_v1 }
+          - { os: ubuntu-24.04-arm, dir: linux_linux_arm64_v8.0 }
+          - { os: macos-latest, dir: darwin_darwin_arm64_v8.0 }
+          - { os: macos-15-intel, dir: darwin_darwin_amd64_v1 }
+          - { os: windows-latest, dir: windows_windows_amd64_v1 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+      - name: Start the provider binary
+        shell: bash
+        run: |
+          bin=$(ls ${{ matrix.dir }}/terraform-provider-secret-sync_v*)
+          chmod +x "$bin"
+          out=$("$bin" 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -qi "plugin"
