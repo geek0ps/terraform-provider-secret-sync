@@ -18,26 +18,80 @@ import (
 )
 
 // secretSourceModel is embedded as a "source" block on every destination
-// resource. Exactly one of OnePassword, Bitwarden, or Fields must be set.
-// Fields resolves several named values (each independently from either
+// resource. Exactly one backend (onepassword, bitwarden, aws_secretsmanager,
+// aws_ssm, vault, gcp_secret_manager, azure_key_vault) or fields must be set.
+// Fields resolves several named values (each independently, from any
 // backend) and combines them into one JSON object, for secrets that need
 // more than one key (e.g. {"username": ..., "password": ...}).
 type secretSourceModel struct {
-	OnePassword *onePasswordSourceModel     `tfsdk:"onepassword"`
-	Bitwarden   *bitwardenSourceModel       `tfsdk:"bitwarden"`
-	Fields      map[string]fieldSourceModel `tfsdk:"fields"`
+	OnePassword       *onePasswordSourceModel       `tfsdk:"onepassword"`
+	Bitwarden         *bitwardenSourceModel         `tfsdk:"bitwarden"`
+	AWSSecretsManager *awsSecretsManagerSourceModel `tfsdk:"aws_secretsmanager"`
+	AWSSSM            *awsSSMSourceModel            `tfsdk:"aws_ssm"`
+	Vault             *vaultSourceModel             `tfsdk:"vault"`
+	GCPSecretManager  *gcpSecretManagerSourceModel  `tfsdk:"gcp_secret_manager"`
+	AzureKeyVault     *azureKeyVaultSourceModel     `tfsdk:"azure_key_vault"`
+	Fields            map[string]fieldSourceModel   `tfsdk:"fields"`
 }
 
-// fieldSourceModel is one entry in a "fields" map. Exactly one of
-// OnePassword, Bitwarden, Literal, or Template must be set. Template builds
-// a string from other fields already resolved in the same map, using
-// ${name} placeholders — it cannot reference another template field.
+// fieldSourceModel is one entry in a "fields" map. Exactly one backend,
+// literal, or template must be set. Template builds a string from other
+// fields already resolved in the same map, using ${name} placeholders — it
+// cannot reference another template field.
 type fieldSourceModel struct {
-	OnePassword *onePasswordSourceModel `tfsdk:"onepassword"`
-	Bitwarden   *bitwardenSourceModel   `tfsdk:"bitwarden"`
-	Literal     types.String            `tfsdk:"literal"`
-	Template    types.String            `tfsdk:"template"`
+	OnePassword       *onePasswordSourceModel       `tfsdk:"onepassword"`
+	Bitwarden         *bitwardenSourceModel         `tfsdk:"bitwarden"`
+	AWSSecretsManager *awsSecretsManagerSourceModel `tfsdk:"aws_secretsmanager"`
+	AWSSSM            *awsSSMSourceModel            `tfsdk:"aws_ssm"`
+	Vault             *vaultSourceModel             `tfsdk:"vault"`
+	GCPSecretManager  *gcpSecretManagerSourceModel  `tfsdk:"gcp_secret_manager"`
+	AzureKeyVault     *azureKeyVaultSourceModel     `tfsdk:"azure_key_vault"`
+	Literal           types.String                  `tfsdk:"literal"`
+	Template          types.String                  `tfsdk:"template"`
 }
+
+// backendRef is one configured-or-not backend on a source or field.
+type backendRef struct {
+	name    string
+	set     bool
+	resolve func(context.Context) (string, error)
+}
+
+func backendRefs(
+	op *onePasswordSourceModel, bw *bitwardenSourceModel, sm *awsSecretsManagerSourceModel,
+	ssm *awsSSMSourceModel, vault *vaultSourceModel, gcp *gcpSecretManagerSourceModel, az *azureKeyVaultSourceModel,
+) []backendRef {
+	return []backendRef{
+		{"onepassword", op != nil, func(ctx context.Context) (string, error) { return resolveOnePassword(ctx, op) }},
+		{"bitwarden", bw != nil, func(ctx context.Context) (string, error) { return resolveBitwarden(ctx, bw) }},
+		{"aws_secretsmanager", sm != nil, func(ctx context.Context) (string, error) { return resolveAWSSecretsManager(ctx, sm) }},
+		{"aws_ssm", ssm != nil, func(ctx context.Context) (string, error) { return resolveAWSSSM(ctx, ssm) }},
+		{"vault", vault != nil, func(ctx context.Context) (string, error) { return resolveVault(ctx, vault) }},
+		{"gcp_secret_manager", gcp != nil, func(ctx context.Context) (string, error) { return resolveGCPSecretManager(ctx, gcp) }},
+		{"azure_key_vault", az != nil, func(ctx context.Context) (string, error) { return resolveAzureKeyVault(ctx, az) }},
+	}
+}
+
+func (s *secretSourceModel) backends() []backendRef {
+	return backendRefs(s.OnePassword, s.Bitwarden, s.AWSSecretsManager, s.AWSSSM, s.Vault, s.GCPSecretManager, s.AzureKeyVault)
+}
+
+func (f fieldSourceModel) backends() []backendRef {
+	return backendRefs(f.OnePassword, f.Bitwarden, f.AWSSecretsManager, f.AWSSSM, f.Vault, f.GCPSecretManager, f.AzureKeyVault)
+}
+
+// configured returns the backends that are set, in a fixed order.
+func configured(refs []backendRef) []backendRef {
+	var out []backendRef
+	for _, r := range refs {
+		if r.set {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+const backendNames = "onepassword, bitwarden, aws_secretsmanager, aws_ssm, vault, gcp_secret_manager, azure_key_vault"
 
 type onePasswordSourceModel struct {
 	SecretReference     types.String `tfsdk:"secret_reference"`
@@ -86,12 +140,10 @@ func bitwardenAttributes() map[string]schema.Attribute {
 }
 
 // sourceBlock is the shared schema for the "source" block, reused by every
-// destination resource (secretsync_aws_secret, secretsync_azure_secret,
-// secretsync_oci_secret). Exactly one of onepassword, bitwarden, or fields
-// must be set.
+// destination resource. Exactly one backend, or fields, must be set.
 func sourceBlock() schema.Block {
 	return schema.SingleNestedBlock{
-		Description: "Where to read the secret value from. Exactly one of onepassword, bitwarden, or fields must be set.",
+		Description: "Where to read the secret value from. Exactly one of " + backendNames + ", or fields must be set.",
 		Blocks: map[string]schema.Block{
 			"onepassword": schema.SingleNestedBlock{
 				Description: "Resolve the value from 1Password via a secret reference.",
@@ -101,13 +153,33 @@ func sourceBlock() schema.Block {
 				Description: "Resolve the value from Bitwarden Secrets Manager by secret ID.",
 				Attributes:  bitwardenAttributes(),
 			},
+			"aws_secretsmanager": schema.SingleNestedBlock{
+				Description: "Resolve the value from AWS Secrets Manager, optionally in another account via assume_role_arn.",
+				Attributes:  awsSecretsManagerSourceAttributes(),
+			},
+			"aws_ssm": schema.SingleNestedBlock{
+				Description: "Resolve the value from an AWS Systems Manager Parameter Store parameter.",
+				Attributes:  awsSSMSourceAttributes(),
+			},
+			"vault": schema.SingleNestedBlock{
+				Description: "Resolve the value from a HashiCorp Vault KV v2 secret, with token, AppRole or AWS IAM auth.",
+				Attributes:  vaultSourceAttributes(),
+			},
+			"gcp_secret_manager": schema.SingleNestedBlock{
+				Description: "Resolve the value from Google Cloud Secret Manager.",
+				Attributes:  gcpSecretManagerSourceAttributes(),
+			},
+			"azure_key_vault": schema.SingleNestedBlock{
+				Description: "Resolve the value from Azure Key Vault.",
+				Attributes:  azureKeyVaultSourceAttributes(),
+			},
 		},
 		Attributes: map[string]schema.Attribute{
 			"fields": schema.MapNestedAttribute{
 				Optional: true,
 				Description: "Resolve several named values and combine them into one JSON object, e.g. " +
-					"{\"username\": ..., \"password\": ...}. Mutually exclusive with the onepassword/bitwarden " +
-					"blocks above. Each entry sets exactly one of onepassword, bitwarden, literal, or template.",
+					"{\"username\": ..., \"password\": ...}. Mutually exclusive with the backend blocks above. " +
+					"Each entry sets exactly one of " + backendNames + ", literal, or template.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"onepassword": schema.SingleNestedAttribute{
@@ -117,6 +189,26 @@ func sourceBlock() schema.Block {
 						"bitwarden": schema.SingleNestedAttribute{
 							Optional:   true,
 							Attributes: bitwardenAttributes(),
+						},
+						"aws_secretsmanager": schema.SingleNestedAttribute{
+							Optional:   true,
+							Attributes: awsSecretsManagerSourceAttributes(),
+						},
+						"aws_ssm": schema.SingleNestedAttribute{
+							Optional:   true,
+							Attributes: awsSSMSourceAttributes(),
+						},
+						"vault": schema.SingleNestedAttribute{
+							Optional:   true,
+							Attributes: vaultSourceAttributes(),
+						},
+						"gcp_secret_manager": schema.SingleNestedAttribute{
+							Optional:   true,
+							Attributes: gcpSecretManagerSourceAttributes(),
+						},
+						"azure_key_vault": schema.SingleNestedAttribute{
+							Optional:   true,
+							Attributes: azureKeyVaultSourceAttributes(),
 						},
 						"literal": schema.StringAttribute{
 							Optional:    true,
@@ -146,33 +238,37 @@ func sourceBlock() schema.Block {
 // another, or one from 1Password and one from Bitwarden).
 func resolveSource(ctx context.Context, source *secretSourceModel) (string, error) {
 	if source == nil {
-		return "", fmt.Errorf("a source block (onepassword, bitwarden, or fields) is required")
+		return "", fmt.Errorf("a source block is required, with one of %s, or fields", backendNames)
 	}
-
-	modes := 0
-	if source.OnePassword != nil {
-		modes++
-	}
-	if source.Bitwarden != nil {
-		modes++
-	}
+	set := configured(source.backends())
+	modes := len(set)
 	if len(source.Fields) > 0 {
 		modes++
 	}
-	if modes > 1 {
-		return "", fmt.Errorf("source must set only one of onepassword, bitwarden, or fields")
-	}
-
 	switch {
-	case source.OnePassword != nil:
-		return resolveOnePassword(ctx, source.OnePassword)
-	case source.Bitwarden != nil:
-		return resolveBitwarden(ctx, source.Bitwarden)
+	case modes > 1:
+		return "", fmt.Errorf("source must set only one of %s, or fields", backendNames)
+	case modes == 0:
+		return "", fmt.Errorf("source must set one of %s, or fields", backendNames)
 	case len(source.Fields) > 0:
 		return resolveFields(ctx, source.Fields)
 	default:
-		return "", fmt.Errorf("source must set one of onepassword, bitwarden, or fields")
+		return set[0].resolve(ctx)
 	}
+}
+
+// resolveSourceMap is for destinations that store several keys natively
+// (Kubernetes Secret data). With fields, each field becomes its own key.
+// Otherwise the single value is returned under defaultKey.
+func resolveSourceMap(ctx context.Context, source *secretSourceModel, defaultKey string) (map[string]string, error) {
+	if source != nil && len(source.Fields) > 0 && len(configured(source.backends())) == 0 {
+		return resolveFieldsMap(ctx, source.Fields)
+	}
+	value, err := resolveSource(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{defaultKey: value}, nil
 }
 
 // resolveFields resolves every named field and JSON-encodes the results,
@@ -180,17 +276,24 @@ func resolveSource(ctx context.Context, source *secretSourceModel) (string, erro
 // passes: onepassword/bitwarden/literal fields first, then template fields,
 // so a template can reference any field resolved in the first pass by name.
 func resolveFields(ctx context.Context, fields map[string]fieldSourceModel) (string, error) {
+	result, err := resolveFieldsMap(ctx, fields)
+	if err != nil {
+		return "", err
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		return "", fmt.Errorf("unable to encode fields as JSON: %w", err)
+	}
+	return string(data), nil
+}
+
+func resolveFieldsMap(ctx context.Context, fields map[string]fieldSourceModel) (map[string]string, error) {
 	result := make(map[string]string, len(fields))
 	var templateNames []string
 
 	for name, f := range fields {
-		modes := 0
-		if f.OnePassword != nil {
-			modes++
-		}
-		if f.Bitwarden != nil {
-			modes++
-		}
+		set := configured(f.backends())
+		modes := len(set)
 		if !f.Literal.IsNull() {
 			modes++
 		}
@@ -198,7 +301,7 @@ func resolveFields(ctx context.Context, fields map[string]fieldSourceModel) (str
 			modes++
 		}
 		if modes != 1 {
-			return "", fmt.Errorf("field %q must set exactly one of onepassword, bitwarden, literal, or template", name)
+			return nil, fmt.Errorf("field %q must set exactly one of %s, literal, or template", name, backendNames)
 		}
 
 		if !f.Template.IsNull() {
@@ -206,18 +309,12 @@ func resolveFields(ctx context.Context, fields map[string]fieldSourceModel) (str
 			continue
 		}
 
-		var value string
-		var err error
-		switch {
-		case f.OnePassword != nil:
-			value, err = resolveOnePassword(ctx, f.OnePassword)
-		case f.Bitwarden != nil:
-			value, err = resolveBitwarden(ctx, f.Bitwarden)
-		default:
-			value = f.Literal.ValueString()
-		}
-		if err != nil {
-			return "", fmt.Errorf("field %q: %w", name, err)
+		value := f.Literal.ValueString()
+		if len(set) == 1 {
+			var err error
+			if value, err = set[0].resolve(ctx); err != nil {
+				return nil, fmt.Errorf("field %q: %w", name, err)
+			}
 		}
 		result[name] = value
 	}
@@ -232,19 +329,14 @@ func resolveFields(ctx context.Context, fields map[string]fieldSourceModel) (str
 	for _, name := range templateNames {
 		value, err := renderFieldTemplate(fields[name].Template.ValueString(), result)
 		if err != nil {
-			return "", fmt.Errorf("field %q: %w", name, err)
+			return nil, fmt.Errorf("field %q: %w", name, err)
 		}
 		templateValues[name] = value
 	}
 	for name, value := range templateValues {
 		result[name] = value
 	}
-
-	data, err := json.Marshal(result)
-	if err != nil {
-		return "", fmt.Errorf("unable to encode fields as JSON: %w", err)
-	}
-	return string(data), nil
+	return result, nil
 }
 
 var fieldTemplateRefPattern = regexp.MustCompile(`\$\{([A-Za-z0-9_]+)\}`)

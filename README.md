@@ -1,6 +1,6 @@
 # terraform-provider-secret-sync
 
-Keep 1Password or Bitwarden as the source of truth for secrets, and let Terraform push them into **AWS Secrets Manager** for your ECS tasks, EKS workloads and Lambda functions. No copying values by hand and no secret values in your Terraform code. State keeps only a hash of each synced value. Azure Key Vault and OCI Vault are supported too.
+Keep one secret store as the source of truth and let Terraform copy secrets to wherever your workloads read them: **AWS Secrets Manager** and **SSM Parameter Store** for ECS, EKS and Lambda, plus GCP Secret Manager, Azure Key Vault, OCI Vault, Kubernetes Secrets and GitHub Actions secrets. Read from 1Password, Bitwarden, AWS Secrets Manager, SSM, HashiCorp Vault, GCP Secret Manager or Azure Key Vault, across accounts and clouds. No copying values by hand and no secret values in your Terraform code. State keeps only a hash of each synced value.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-geek0ps%2Fsecret--sync-7B42BC?logo=terraform)](https://registry.terraform.io/providers/geek0ps/secret-sync/latest)
 
@@ -38,21 +38,20 @@ resource "secretsync_aws_secret" "db" {
 
 ## Important: push-only against the destination, but source changes still propagate
 
-The three resources (`secretsync_aws_secret`, `secretsync_azure_secret`,
-`secretsync_oci_secret`) never call AWS/Azure/OCI just to check for drift —
-`Read()` doesn't compare against what's actually stored there. Practically:
+The resources never call the destination just to check for drift: `Read()`
+doesn't compare against what's actually stored there. Practically:
 
-- If someone edits or deletes the secret directly in the AWS/Azure/OCI
-  console, Terraform will **not** notice or revert it on the next plan.
+- If someone edits or deletes the secret directly in the destination (AWS
+  console, `kubectl`, GitHub settings), Terraform will **not** notice or
+  revert it on the next plan.
 - There is no `terraform import` support in this version.
 
 They *do*, however, re-resolve the `source` block on every `Read()` and store
 a hash of the resolved value (`source_value_hash`, never the value itself) in
-state. So if the underlying 1Password/Bitwarden secret changes — even though
-`secret_reference`/`secret_id` in your config stayed the same — the next
-`terraform plan` will show that hash changing and push the new value. This is
-what makes "one block does everything" still pick up upstream rotations
-without needing to poll the cloud destination.
+state. So if the source secret changes, even though the reference in your
+config stayed the same, the next `terraform plan` shows that hash changing
+and pushes the new value. This is what makes "one block does everything"
+still pick up upstream rotations without polling the destination.
 
 ## Source block (embedded in every resource)
 
@@ -60,13 +59,22 @@ Every resource's `source { ... }` block takes exactly one of:
 
 | Option | Reads from | Auth |
 |---|---|---|
-| `onepassword` block | 1Password, via a secret reference (`op://vault/item/field`) | `service_account_token` attribute, else `OP_SERVICE_ACCOUNT_TOKEN` |
-| `bitwarden` block | Bitwarden Secrets Manager, by secret UUID | `access_token` attribute, else `BWS_ACCESS_TOKEN`. Requires the [`bws` CLI](https://bitwarden.com/help/secrets-manager-cli/) on `PATH` |
+| `onepassword` | 1Password, via a secret reference (`op://vault/item/field`) | `service_account_token`, else `OP_SERVICE_ACCOUNT_TOKEN` |
+| `bitwarden` | Bitwarden Secrets Manager, by secret UUID | `access_token`, else `BWS_ACCESS_TOKEN`. Needs the [`bws` CLI](https://bitwarden.com/help/secrets-manager-cli/) on `PATH` |
+| `aws_secretsmanager` | AWS Secrets Manager, by name or ARN (`version_stage` optional) | AWS SDK default chain, optional `region`, `profile` and `assume_role_arn` |
+| `aws_ssm` | SSM Parameter Store, decrypting SecureString | same as above |
+| `vault` | HashiCorp Vault KV v2 (`mount`, `path`, optional `key`) | AppRole (`approle_role_id` + `approle_secret_id` or `VAULT_APPROLE_SECRET_ID`), AWS IAM auth (`aws_auth_role`, signed with your AWS credentials), or `token` / `VAULT_TOKEN`. `address` falls back to `VAULT_ADDR`, `namespace` to `VAULT_NAMESPACE` |
+| `gcp_secret_manager` | GCP Secret Manager (`project`, `secret`, `version` default `latest`) | Application Default Credentials, or a `credentials` JSON |
+| `azure_key_vault` | Azure Key Vault (`vault_url`, `name`, optional `version`) | `DefaultAzureCredential` (env vars, managed identity, `az login`) |
 | `fields` map | Several named values, each independently resolved | see below |
+
+The cloud sources take an optional `json_key`: when the stored value is a
+JSON object, only that key is used. Vault's `key` does the same for a KV
+entry; without it the whole entry is used as JSON.
 
 `fields` is for secrets that need more than one key — e.g. a database
 credentials secret with both a `username` and `password`, potentially pulled
-from different 1Password items, or from a mix of 1Password and Bitwarden. The
+from different 1Password items, or from a mix of stores. The
 resolved fields are combined into one JSON object and that JSON is what gets
 pushed as the secret's content:
 
@@ -90,8 +98,8 @@ See `examples/resources/secretsync_aws_secret/resource_combined_fields.tf`.
 
 ### `fields`: `literal` and `template`
 
-Each entry in `fields` sets exactly one of `onepassword`, `bitwarden`,
-`literal`, or `template`:
+Each entry in `fields` sets exactly one source (any of the options in the
+table above), `literal`, or `template`:
 
 | Field kind | What it does |
 |---|---|
@@ -116,8 +124,8 @@ syntax. Write `$${name}` (doubled `$`) in your `.tf` file so Terraform passes
 a literal `${name}` through to the provider instead of trying to resolve it
 itself as a Terraform expression.
 
-A `template` field can only reference `onepassword`/`bitwarden`/`literal`
-fields in the same map — referencing another `template` field is an error
+A `template` field can only reference source or `literal` fields in the
+same map — referencing another `template` field is an error
 (resolution happens in two passes specifically to make this deterministic,
 not dependent on map ordering).
 
@@ -127,11 +135,53 @@ See `examples/resources/secretsync_aws_secret/resource_template_field.tf`.
 
 | Name | Writes to | Auth |
 |---|---|---|
-| `secretsync_aws_secret` | AWS Secrets Manager | default AWS SDK v2 credential chain (env vars, shared config/profile, IRSA); optional `profile`/`region` attributes |
-| `secretsync_azure_secret` | Azure Key Vault | `azidentity.DefaultAzureCredential` (env vars, managed identity, `az login`) |
-| `secretsync_oci_secret` | OCI Vault | `~/.oci/config` (optionally a named `config_file_profile`), falling back to instance principal auth if no config file is found |
+| `secretsync_aws_secret` | AWS Secrets Manager | AWS SDK v2 default chain (env vars, profile, IRSA); optional `region`, `profile`, `assume_role_arn` |
+| `secretsync_aws_ssm_parameter` | SSM Parameter Store, as a SecureString (optional `kms_key_id`, `tier`) | same as above |
+| `secretsync_gcp_secret` | GCP Secret Manager (adds a version per change, disables the previous one by default) | Application Default Credentials, or a `credentials` JSON |
+| `secretsync_azure_secret` | Azure Key Vault | `DefaultAzureCredential` (env vars, managed identity, `az login`) |
+| `secretsync_oci_secret` | OCI Vault | `~/.oci/config` (optionally a named `config_file_profile`), falling back to instance principal auth |
+| `secretsync_kubernetes_secret` | A Kubernetes Secret. A `fields` source becomes one data key per field | kubeconfig (`kubeconfig_path`, `kubeconfig_context`, `KUBECONFIG`), else in-cluster config |
+| `secretsync_github_actions_secret` | A GitHub Actions repository or environment secret, encrypted with the repository's public key | `token` with Secrets write access, else `GITHUB_TOKEN` |
 
 See `examples/` for a full example of each resource.
+
+### Across accounts and clouds
+
+Source and destination each have their own credentials, so a single resource
+can cross AWS accounts or clouds:
+
+```hcl
+# Copy a secret from account 111111111111 (us-east-1) to 222222222222 (eu-west-2)
+resource "secretsync_aws_secret" "replica" {
+  name            = "prod/db/credentials"
+  region          = "eu-west-2"
+  assume_role_arn = "arn:aws:iam::222222222222:role/secret-writer"
+
+  source {
+    aws_secretsmanager {
+      secret_id       = "prod/db/credentials"
+      region          = "us-east-1"
+      assume_role_arn = "arn:aws:iam::111111111111:role/secret-reader"
+    }
+  }
+}
+
+# Build a Kubernetes Secret on EKS from SSM, GCP and a template
+resource "secretsync_kubernetes_secret" "db" {
+  namespace          = "apps"
+  name               = "db"
+  kubeconfig_context = "arn:aws:eks:eu-west-2:111111111111:cluster/prod"
+
+  source {
+    fields = {
+      username = { aws_ssm = { name = "/prod/db/username" } }
+      password = { gcp_secret_manager = { project = "my-project", secret = "db-credentials", json_key = "password" } }
+      host     = { literal = "db.internal" }
+      url      = { template = "postgres://$${username}:$${password}@$${host}:5432/app" }
+    }
+  }
+}
+```
 
 ## Using it with AWS Secrets Manager
 
@@ -143,7 +193,7 @@ See `examples/` for a full example of each resource.
 - **CI:** a GitHub Actions OIDC role (`aws-actions/configure-aws-credentials`), with no long-lived keys.
 - **In AWS:** IRSA or EKS Pod Identity for runners on EKS, an instance role on EC2, or the task role on ECS.
 
-`region` can be set per resource, so one configuration can write the same secret to several regions.
+`region` can be set per resource, so one configuration can write the same secret to several regions. Set `assume_role_arn` to write into another account; the provider assumes that role with STS before writing.
 
 ### IAM permissions
 
@@ -167,6 +217,8 @@ The minimum policy for the identity running Terraform, scoped to a name prefix:
 }
 ```
 
+For `secretsync_aws_ssm_parameter`, the equivalent actions are `ssm:PutParameter`, `ssm:AddTagsToResource` and `ssm:DeleteParameter` on `arn:aws:ssm:*:123456789012:parameter/prod/*`. Reading from the `aws_secretsmanager` or `aws_ssm` sources needs `secretsmanager:GetSecretValue` or `ssm:GetParameter`.
+
 If you set `kms_key_id` to a customer managed key, the same identity also needs `kms:GenerateDataKey` and `kms:Decrypt` on that key, and so does every workload that reads the secret.
 
 ### Reading the secrets from your workloads
@@ -178,6 +230,7 @@ The secret is a normal Secrets Manager secret, so every AWS-native way of readin
 | Amazon ECS | `secrets` in the task definition, using `valueFrom` with the secret ARN. With `fields`, you can select one JSON key: `<secret arn>:password::` |
 | Amazon EKS | External Secrets Operator, or the Secrets Store CSI Driver with the AWS provider |
 | AWS Lambda | The AWS Parameters and Secrets Lambda Extension, or `GetSecretValue` |
+| SSM parameters | ECS `valueFrom` with the parameter ARN, the same Lambda extension, or `GetParameter` with decryption |
 | Anything else | `GetSecretValue` through any AWS SDK |
 
 Use the resource's `arn` output to wire these up in the same Terraform configuration.
@@ -186,7 +239,7 @@ Use the resource's `arn` output to wire these up in the same Terraform configura
 
 - **Deleting keeps a recovery window.** `terraform destroy` schedules deletion with `recovery_window_in_days` (default 30, 7–30 allowed), so the secret can be restored with `aws secretsmanager restore-secret`. Set it to `0` to delete immediately. If you create a secret again under a name that's still pending deletion, the provider restores it and writes the new value, instead of failing.
 - **Renaming:** changing `name` or `region` replaces the secret. The new one is created and the old one goes into its recovery window.
-- **Rotation** is driven by the source. Rotate in 1Password or Bitwarden, and the next `terraform apply` pushes the new value. Don't enable Secrets Manager rotation on these secrets, or the two will overwrite each other.
+- **Rotation** is driven by the source. Rotate it there, and the next `terraform apply` pushes the new value. Don't enable Secrets Manager rotation on these secrets, or the two will overwrite each other.
 
 ## Building and testing locally
 
@@ -221,7 +274,7 @@ filesystem-mirror location instead, if you'd rather test through a real
 
 1. Regenerate docs if the schema changed, and commit the result:
    `tfplugindocs generate --provider-name secretsync --rendered-provider-name secretsync`.
-2. Bump the version and tag it: `git tag v0.2.0 && git push origin v0.2.0`.
+2. Bump the version and tag it: `git tag v0.3.0 && git push origin v0.3.0`.
 3. The `Release` GitHub Actions workflow (`.github/workflows/release.yml`)
    runs GoReleaser, cross-compiles for all supported platforms, and signs the
    checksums file with the GPG key configured via the `GPG_PRIVATE_KEY`/
@@ -240,11 +293,14 @@ filesystem-mirror location instead, if you'd rather test through a real
   this provider a single static Go binary.
 - No `Import` support.
 - Before v0.2.0, `terraform destroy` deleted secrets with no recovery window, and renaming a secret failed. After upgrading, the first plan shows an in-place update that sets `recovery_window_in_days = 30` on each existing secret. Applying it rewrites the same value.
-- Unit tests cover the `fields`/`literal`/`template` resolution logic
-  (`internal/provider/source_test.go`) and the AWS delete, restore and
-  replace behaviour (`internal/provider/aws_secret_resource_test.go`), but there are no acceptance tests
-  against live backends — none of the four backends have credentials
-  available in this repo's environment to test against.
+- Unit tests cover `fields`/`literal`/`template` resolution, the AWS
+  delete, restore and replace behaviour, the Vault and GCP sources against
+  fake HTTP servers, the GCP and GitHub destinations (GitHub's sealed-box
+  encryption is checked by decrypting), and the Kubernetes destination with a
+  fake clientset. There are no acceptance tests against live clouds.
+- `secretsync_aws_ssm_parameter` refuses to take over a parameter that
+  already exists; delete it by hand first. `secretsync_gcp_secret`
+  does adopt an existing secret with the same ID.
 - Release builds are `linux/amd64` only for now (see `.goreleaser.yml`): the
   1Password SDK refuses to cross-compile under `CGO_ENABLED=0`, so broadening
   platform coverage needs either `goreleaser-cross` or a native-runner build

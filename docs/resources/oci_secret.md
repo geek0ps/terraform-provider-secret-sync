@@ -40,7 +40,7 @@ resource "secretsync_oci_secret" "db" {
 ### Optional
 
 - `config_file_profile` (String) Named profile in ~/.oci/config to use. If unset and no default config file is found, falls back to instance principal auth.
-- `source` (Block, Optional) Where to read the secret value from. Exactly one of onepassword, bitwarden, or fields must be set. (see [below for nested schema](#nestedblock--source))
+- `source` (Block, Optional) Where to read the secret value from. Exactly one of onepassword, bitwarden, aws_secretsmanager, aws_ssm, vault, gcp_secret_manager, azure_key_vault, or fields must be set. (see [below for nested schema](#nestedblock--source))
 
 ### Read-Only
 
@@ -52,9 +52,50 @@ resource "secretsync_oci_secret" "db" {
 
 Optional:
 
+- `aws_secretsmanager` (Block, Optional) Resolve the value from AWS Secrets Manager, optionally in another account via assume_role_arn. (see [below for nested schema](#nestedblock--source--aws_secretsmanager))
+- `aws_ssm` (Block, Optional) Resolve the value from an AWS Systems Manager Parameter Store parameter. (see [below for nested schema](#nestedblock--source--aws_ssm))
+- `azure_key_vault` (Block, Optional) Resolve the value from Azure Key Vault. (see [below for nested schema](#nestedblock--source--azure_key_vault))
 - `bitwarden` (Block, Optional) Resolve the value from Bitwarden Secrets Manager by secret ID. (see [below for nested schema](#nestedblock--source--bitwarden))
-- `fields` (Attributes Map) Resolve several named values and combine them into one JSON object, e.g. {"username": ..., "password": ...}. Mutually exclusive with the onepassword/bitwarden blocks above. Each entry sets exactly one of onepassword, bitwarden, literal, or template. (see [below for nested schema](#nestedatt--source--fields))
+- `fields` (Attributes Map) Resolve several named values and combine them into one JSON object, e.g. {"username": ..., "password": ...}. Mutually exclusive with the backend blocks above. Each entry sets exactly one of onepassword, bitwarden, aws_secretsmanager, aws_ssm, vault, gcp_secret_manager, azure_key_vault, literal, or template. (see [below for nested schema](#nestedatt--source--fields))
+- `gcp_secret_manager` (Block, Optional) Resolve the value from Google Cloud Secret Manager. (see [below for nested schema](#nestedblock--source--gcp_secret_manager))
 - `onepassword` (Block, Optional) Resolve the value from 1Password via a secret reference. (see [below for nested schema](#nestedblock--source--onepassword))
+- `vault` (Block, Optional) Resolve the value from a HashiCorp Vault KV v2 secret, with token, AppRole or AWS IAM auth. (see [below for nested schema](#nestedblock--source--vault))
+
+<a id="nestedblock--source--aws_secretsmanager"></a>
+### Nested Schema for `source.aws_secretsmanager`
+
+Optional:
+
+- `assume_role_arn` (String) IAM role to assume before calling AWS, e.g. to read from or write to another account.
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `profile` (String) Named AWS profile. Falls back to the default AWS SDK config chain.
+- `region` (String) AWS region. Falls back to the default AWS SDK config chain.
+- `secret_id` (String) Name or ARN of the AWS Secrets Manager secret to read.
+- `version_stage` (String) Version stage to read. Defaults to AWSCURRENT.
+
+
+<a id="nestedblock--source--aws_ssm"></a>
+### Nested Schema for `source.aws_ssm`
+
+Optional:
+
+- `assume_role_arn` (String) IAM role to assume before calling AWS, e.g. to read from or write to another account.
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `name` (String) Name or ARN of the SSM parameter to read. SecureString values are decrypted.
+- `profile` (String) Named AWS profile. Falls back to the default AWS SDK config chain.
+- `region` (String) AWS region. Falls back to the default AWS SDK config chain.
+
+
+<a id="nestedblock--source--azure_key_vault"></a>
+### Nested Schema for `source.azure_key_vault`
+
+Optional:
+
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `name` (String) Secret name.
+- `vault_url` (String) Key Vault URL, e.g. https://my-vault.vault.azure.net/.
+- `version` (String) Secret version. Defaults to the latest.
+
 
 <a id="nestedblock--source--bitwarden"></a>
 ### Nested Schema for `source.bitwarden`
@@ -72,10 +113,51 @@ Optional:
 
 Optional:
 
+- `aws_secretsmanager` (Attributes) (see [below for nested schema](#nestedatt--source--fields--aws_secretsmanager))
+- `aws_ssm` (Attributes) (see [below for nested schema](#nestedatt--source--fields--aws_ssm))
+- `azure_key_vault` (Attributes) (see [below for nested schema](#nestedatt--source--fields--azure_key_vault))
 - `bitwarden` (Attributes) (see [below for nested schema](#nestedatt--source--fields--bitwarden))
+- `gcp_secret_manager` (Attributes) (see [below for nested schema](#nestedatt--source--fields--gcp_secret_manager))
 - `literal` (String) A static value used as-is, with no lookup.
 - `onepassword` (Attributes) (see [below for nested schema](#nestedatt--source--fields--onepassword))
 - `template` (String) A string built from other fields already defined in this same fields map, using ${name} placeholders, e.g. "username=\"${username}\" password=\"${password}\";". Cannot reference another template field.
+- `vault` (Attributes) (see [below for nested schema](#nestedatt--source--fields--vault))
+
+<a id="nestedatt--source--fields--aws_secretsmanager"></a>
+### Nested Schema for `source.fields.aws_secretsmanager`
+
+Optional:
+
+- `assume_role_arn` (String) IAM role to assume before calling AWS, e.g. to read from or write to another account.
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `profile` (String) Named AWS profile. Falls back to the default AWS SDK config chain.
+- `region` (String) AWS region. Falls back to the default AWS SDK config chain.
+- `secret_id` (String) Name or ARN of the AWS Secrets Manager secret to read.
+- `version_stage` (String) Version stage to read. Defaults to AWSCURRENT.
+
+
+<a id="nestedatt--source--fields--aws_ssm"></a>
+### Nested Schema for `source.fields.aws_ssm`
+
+Optional:
+
+- `assume_role_arn` (String) IAM role to assume before calling AWS, e.g. to read from or write to another account.
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `name` (String) Name or ARN of the SSM parameter to read. SecureString values are decrypted.
+- `profile` (String) Named AWS profile. Falls back to the default AWS SDK config chain.
+- `region` (String) AWS region. Falls back to the default AWS SDK config chain.
+
+
+<a id="nestedatt--source--fields--azure_key_vault"></a>
+### Nested Schema for `source.fields.azure_key_vault`
+
+Optional:
+
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `name` (String) Secret name.
+- `vault_url` (String) Key Vault URL, e.g. https://my-vault.vault.azure.net/.
+- `version` (String) Secret version. Defaults to the latest.
+
 
 <a id="nestedatt--source--fields--bitwarden"></a>
 ### Nested Schema for `source.fields.bitwarden`
@@ -88,6 +170,18 @@ Optional:
 - `secret_id` (String) The Bitwarden Secrets Manager secret UUID.
 
 
+<a id="nestedatt--source--fields--gcp_secret_manager"></a>
+### Nested Schema for `source.fields.gcp_secret_manager`
+
+Optional:
+
+- `credentials` (String, Sensitive) Service account key JSON. Falls back to Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS, gcloud, workload identity).
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `project` (String) GCP project ID.
+- `secret` (String) Secret ID in GCP Secret Manager.
+- `version` (String) Version to read. Defaults to "latest".
+
+
 <a id="nestedatt--source--fields--onepassword"></a>
 ### Nested Schema for `source.fields.onepassword`
 
@@ -97,6 +191,37 @@ Optional:
 - `service_account_token` (String, Sensitive) 1Password Service Account token. Falls back to the OP_SERVICE_ACCOUNT_TOKEN environment variable.
 
 
+<a id="nestedatt--source--fields--vault"></a>
+### Nested Schema for `source.fields.vault`
+
+Optional:
+
+- `address` (String) Vault address. Falls back to VAULT_ADDR.
+- `approle_mount` (String) AppRole auth mount. Defaults to "approle".
+- `approle_role_id` (String) Log in with AppRole using this role ID.
+- `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
+- `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
+- `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
+- `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.
+- `mount` (String) KV v2 mount path. Defaults to "secret".
+- `namespace` (String) Vault Enterprise / HCP Vault namespace. Falls back to VAULT_NAMESPACE.
+- `path` (String) Secret path inside the mount, e.g. "prod/db".
+- `token` (String, Sensitive) Vault token. Falls back to VAULT_TOKEN. Ignored when AppRole or AWS auth is configured.
+
+
+
+<a id="nestedblock--source--gcp_secret_manager"></a>
+### Nested Schema for `source.gcp_secret_manager`
+
+Optional:
+
+- `credentials` (String, Sensitive) Service account key JSON. Falls back to Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS, gcloud, workload identity).
+- `json_key` (String) If the stored value is a JSON object, use only this top-level key.
+- `project` (String) GCP project ID.
+- `secret` (String) Secret ID in GCP Secret Manager.
+- `version` (String) Version to read. Defaults to "latest".
+
 
 <a id="nestedblock--source--onepassword"></a>
 ### Nested Schema for `source.onepassword`
@@ -105,3 +230,22 @@ Optional:
 
 - `secret_reference` (String) A 1Password secret reference, e.g. "op://Infra/prod-db-password/password".
 - `service_account_token` (String, Sensitive) 1Password Service Account token. Falls back to the OP_SERVICE_ACCOUNT_TOKEN environment variable.
+
+
+<a id="nestedblock--source--vault"></a>
+### Nested Schema for `source.vault`
+
+Optional:
+
+- `address` (String) Vault address. Falls back to VAULT_ADDR.
+- `approle_mount` (String) AppRole auth mount. Defaults to "approle".
+- `approle_role_id` (String) Log in with AppRole using this role ID.
+- `approle_secret_id` (String, Sensitive) AppRole secret ID. Falls back to VAULT_APPROLE_SECRET_ID.
+- `aws_auth_mount` (String) AWS auth mount. Defaults to "aws".
+- `aws_auth_role` (String) Log in with Vault's AWS IAM auth method as this Vault role, using the AWS SDK default credentials.
+- `aws_auth_server_id` (String) Value for the X-Vault-AWS-IAM-Server-ID header, if the Vault role requires one.
+- `key` (String) Key inside the secret's data. If unset, the whole data map is used as a JSON object.
+- `mount` (String) KV v2 mount path. Defaults to "secret".
+- `namespace` (String) Vault Enterprise / HCP Vault namespace. Falls back to VAULT_NAMESPACE.
+- `path` (String) Secret path inside the mount, e.g. "prod/db".
+- `token` (String, Sensitive) Vault token. Falls back to VAULT_TOKEN. Ignored when AppRole or AWS auth is configured.

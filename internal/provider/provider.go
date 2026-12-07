@@ -35,11 +35,11 @@ func (p *SecretSyncProvider) Metadata(_ context.Context, _ provider.MetadataRequ
 
 func (p *SecretSyncProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Reads secrets from 1Password and Bitwarden Secrets Manager and writes them to " +
-			"AWS Secrets Manager, Azure Key Vault, and OCI Vault, one resource per sync. This provider " +
-			"block is normally empty: each resource carries its own credentials, falling back to that " +
-			"backend's standard environment variables (OP_SERVICE_ACCOUNT_TOKEN, BWS_ACCESS_TOKEN, the " +
-			"AWS SDK credential chain, DefaultAzureCredential, or an OCI config file/instance principal).",
+		Description: "Syncs secrets from 1Password, Bitwarden, AWS Secrets Manager, AWS SSM Parameter Store, " +
+			"HashiCorp Vault, GCP Secret Manager and Azure Key Vault into AWS Secrets Manager, AWS SSM Parameter " +
+			"Store, Azure Key Vault, GCP Secret Manager, OCI Vault, Kubernetes Secrets and GitHub Actions secrets, " +
+			"one resource per sync. This provider block is normally empty: each resource carries its own " +
+			"credentials, falling back to each backend's standard credential chain or environment variables.",
 	}
 }
 
@@ -54,7 +54,11 @@ func (p *SecretSyncProvider) DataSources(_ context.Context) []func() datasource.
 func (p *SecretSyncProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewAWSSecretResource,
+		NewAWSSSMParameterResource,
 		NewAzureSecretResource,
+		NewGCPSecretResource,
 		NewOCISecretResource,
+		NewKubernetesSecretResource,
+		NewGitHubActionsSecretResource,
 	}
 }

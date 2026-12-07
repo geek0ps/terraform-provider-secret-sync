@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager/types"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -40,6 +39,7 @@ type awsSecretModel struct {
 	KmsKeyID        tftypes.String     `tfsdk:"kms_key_id"`
 	Region          tftypes.String     `tfsdk:"region"`
 	Profile         tftypes.String     `tfsdk:"profile"`
+	AssumeRoleARN   tftypes.String     `tfsdk:"assume_role_arn"`
 	Tags            tftypes.Map        `tfsdk:"tags"`
 	RecoveryWindow  tftypes.Int64      `tfsdk:"recovery_window_in_days"`
 	ARN             tftypes.String     `tfsdk:"arn"`
@@ -86,6 +86,10 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Optional:    true,
 				ElementType: tftypes.StringType,
 			},
+			"assume_role_arn": rschema.StringAttribute{
+				Optional:    true,
+				Description: "IAM role to assume before writing, e.g. to push into another AWS account.",
+			},
 			"recovery_window_in_days": rschema.Int64Attribute{
 				Optional: true,
 				Computed: true,
@@ -109,15 +113,8 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	}
 }
 
-func (r *AWSSecretResource) awsClient(ctx context.Context, region, profile string) (*secretsmanager.Client, error) {
-	optFns := []func(*config.LoadOptions) error{}
-	if region != "" {
-		optFns = append(optFns, config.WithRegion(region))
-	}
-	if profile != "" {
-		optFns = append(optFns, config.WithSharedConfigProfile(profile))
-	}
-	cfg, err := config.LoadDefaultConfig(ctx, optFns...)
+func (r *AWSSecretResource) awsClient(ctx context.Context, data *awsSecretModel) (*secretsmanager.Client, error) {
+	cfg, err := awsConfig(ctx, data.Region.ValueString(), data.Profile.ValueString(), data.AssumeRoleARN.ValueString())
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +142,7 @@ func (r *AWSSecretResource) push(ctx context.Context, data *awsSecretModel, isCr
 		return err
 	}
 
-	client, err := r.awsClient(ctx, data.Region.ValueString(), data.Profile.ValueString())
+	client, err := r.awsClient(ctx, data)
 	if err != nil {
 		return fmt.Errorf("unable to configure AWS client: %w", err)
 	}
@@ -329,7 +326,7 @@ func (r *AWSSecretResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 
-	client, err := r.awsClient(ctx, data.Region.ValueString(), data.Profile.ValueString())
+	client, err := r.awsClient(ctx, &data)
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to Configure AWS Client", err.Error())
 		return
