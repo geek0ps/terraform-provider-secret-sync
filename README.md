@@ -17,7 +17,7 @@ terraform {
   required_providers {
     secretsync = {
       source  = "geek0ps/secret-sync"
-      version = "~> 0.1"
+      version = "~> 0.2"
     }
   }
 }
