@@ -1,110 +1,151 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 440" width="1100" height="440" font-family="'Amazon Ember', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 450" width="1100" height="450" font-family="'Amazon Ember', 'Helvetica Neue', Helvetica, Arial, sans-serif">
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#232F3E"/>
     </marker>
     <style>
       .tb { font-size: 13px; fill: #232F3E; font-weight: 700; }
+      .ts { font-size: 12px; fill: #232F3E; font-weight: 700; }
       .s { font-size: 11px; fill: #545B64; }
       .grp { font-size: 12px; font-weight: 700; }
       .line { fill: none; stroke: #232F3E; stroke-width: 1.6; marker-end: url(#arr); }
+      .tick { fill: none; stroke: #232F3E; stroke-width: 1.6; }
       .lbl { font-size: 11px; fill: #232F3E; }
+      .badge { font-size: 9px; font-weight: 700; fill: #fff; }
     </style>
   </defs>
-  <rect width="1100" height="440" fill="#fff"/>
+  <rect width="1100" height="450" fill="#fff"/>
 
   <!-- Sources -->
-  <text x="20" y="34" class="grp" fill="#545B64">Source of truth</text>
-  <rect x="20" y="48" width="200" height="74" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
-  <rect x="32" y="60" width="30" height="30" rx="6" fill="#0A2D4D"/><text x="47" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">1P</text>
-  <text x="72" y="73" class="tb">1Password</text>
-  <text x="72" y="89" class="s">service account</text>
-  <text x="32" y="110" class="s">op://vault/item/field</text>
+  <text x="20" y="34" class="grp" fill="#545B64">Sources (source block)</text>
 
-  <rect x="20" y="140" width="200" height="74" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
-  <rect x="32" y="152" width="30" height="30" rx="6" fill="#175DDC"/><text x="47" y="172" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">BW</text>
-  <text x="72" y="165" class="tb">Bitwarden</text>
-  <text x="72" y="181" class="s">Secrets Manager</text>
-  <text x="32" y="202" class="s">secret UUID, via bws CLI</text>
+  <rect x="20" y="46" width="200" height="46" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
+  <rect x="30" y="54" width="30" height="30" rx="6" fill="#0A2D4D"/><text x="45" y="73" text-anchor="middle" class="badge">1P</text>
+  <text x="70" y="66" class="ts">1Password</text>
+  <text x="70" y="82" class="s">op://vault/item/field</text>
+
+  <rect x="20" y="100" width="200" height="46" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
+  <rect x="30" y="108" width="30" height="30" rx="6" fill="#175DDC"/><text x="45" y="127" text-anchor="middle" class="badge">BW</text>
+  <text x="70" y="120" class="ts">Bitwarden</text>
+  <text x="70" y="136" class="s">Secrets Manager, by UUID</text>
+
+  <rect x="20" y="154" width="200" height="46" rx="6" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="30" y="162" width="30" height="30" rx="6" fill="#DD344C"/><text x="45" y="181" text-anchor="middle" class="badge">SM</text>
+  <text x="70" y="174" class="ts">AWS Secrets Manager</text>
+  <text x="70" y="190" class="s">any account and region</text>
+
+  <rect x="20" y="208" width="200" height="46" rx="6" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="30" y="216" width="30" height="30" rx="6" fill="#DD344C"/><text x="45" y="235" text-anchor="middle" class="badge">SSM</text>
+  <text x="70" y="228" class="ts">SSM Parameter Store</text>
+  <text x="70" y="244" class="s">SecureString, decrypted</text>
+
+  <rect x="20" y="262" width="200" height="46" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
+  <rect x="30" y="270" width="30" height="30" rx="6" fill="#000"/><text x="45" y="289" text-anchor="middle" class="badge">V</text>
+  <text x="70" y="282" class="ts">HashiCorp Vault</text>
+  <text x="70" y="298" class="s">KV v2 · AppRole / AWS IAM</text>
+
+  <rect x="20" y="316" width="200" height="46" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
+  <rect x="30" y="324" width="30" height="30" rx="6" fill="#4285F4"/><text x="45" y="343" text-anchor="middle" class="badge">GCP</text>
+  <text x="70" y="336" class="ts">GCP Secret Manager</text>
+  <text x="70" y="352" class="s">Application Default Creds</text>
+
+  <rect x="20" y="370" width="200" height="46" rx="6" fill="#F2F3F3" stroke="#545B64" stroke-width="1.2"/>
+  <rect x="30" y="378" width="30" height="30" rx="6" fill="#0078D4"/><text x="45" y="397" text-anchor="middle" class="badge">AZ</text>
+  <text x="70" y="390" class="ts">Azure Key Vault</text>
+  <text x="70" y="406" class="s">DefaultAzureCredential</text>
+
+  <!-- source bracket -->
+  <path d="M220 69 H240 M220 123 H240 M220 177 H240 M220 231 H240 M220 285 H240 M220 339 H240 M220 393 H240 M240 69 V393" class="tick"/>
+  <path d="M240 231 L268 231" class="line"/>
+  <text x="243" y="222" class="lbl">read</text>
 
   <!-- Terraform -->
-  <rect x="290" y="48" width="250" height="166" rx="6" fill="#F4F0FF" stroke="#7B42BC" stroke-width="1.4"/>
-  <rect x="302" y="60" width="30" height="30" rx="6" fill="#7B42BC"/><text x="317" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">TF</text>
-  <text x="342" y="73" class="tb">terraform apply</text>
-  <text x="342" y="89" class="s">geek0ps/secret-sync provider</text>
-  <text x="302" y="116" class="s">secretsync_aws_secret: one block reads</text>
-  <text x="302" y="131" class="s">the source and writes to AWS</text>
-  <text x="302" y="154" class="s">fields / literal / template build a</text>
-  <text x="302" y="169" class="s">JSON secret from several sources</text>
-  <text x="302" y="194" class="s">State keeps a hash, never the value</text>
+  <rect x="270" y="120" width="230" height="222" rx="6" fill="#F4F0FF" stroke="#7B42BC" stroke-width="1.4"/>
+  <rect x="282" y="132" width="30" height="30" rx="6" fill="#7B42BC"/><text x="297" y="152" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">TF</text>
+  <text x="322" y="145" class="tb">terraform apply</text>
+  <text x="322" y="161" class="s">geek0ps/secret-sync</text>
+  <text x="282" y="190" class="s">One resource per sync: the source</text>
+  <text x="282" y="205" class="s">block is read, the value is written</text>
+  <text x="282" y="220" class="s">to the destination.</text>
+  <text x="282" y="245" class="s">assume_role_arn on each side for</text>
+  <text x="282" y="260" class="s">cross-account copies.</text>
+  <text x="282" y="285" class="s">fields / literal / template build one</text>
+  <text x="282" y="300" class="s">JSON secret from several sources.</text>
+  <text x="282" y="326" class="s">State keeps a hash, never the value.</text>
 
   <!-- AWS -->
-  <rect x="610" y="16" width="474" height="408" fill="none" stroke="#232F3E" stroke-width="1.4"/>
-  <rect x="610" y="16" width="26" height="24" fill="#232F3E"/>
-  <text x="623" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#FF9900">aws</text>
-  <text x="644" y="33" class="grp" fill="#232F3E">AWS account · any region</text>
+  <rect x="550" y="16" width="534" height="318" fill="none" stroke="#232F3E" stroke-width="1.4"/>
+  <rect x="550" y="16" width="26" height="24" fill="#232F3E"/>
+  <text x="563" y="33" text-anchor="middle" font-size="9" font-weight="700" fill="#FF9900">aws</text>
+  <text x="584" y="33" class="grp" fill="#232F3E">AWS account · any region</text>
 
-  <rect x="630" y="56" width="250" height="110" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
-  <rect x="630" y="56" width="40" height="22" fill="#DD344C"/><text x="650" y="71" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">SM</text>
-  <text x="678" y="72" class="tb">AWS Secrets Manager</text>
-  <text x="642" y="98" class="s">CreateSecret / UpdateSecret</text>
-  <text x="642" y="114" class="s">SecretString: plain value or JSON</text>
-  <text x="642" y="130" class="s">description, tags</text>
-  <text x="642" y="152" class="s">prod/db/credentials → {"username", …}</text>
+  <rect x="570" y="54" width="240" height="98" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="570" y="54" width="40" height="22" fill="#DD344C"/><text x="590" y="69" text-anchor="middle" class="badge">SM</text>
+  <text x="618" y="70" class="tb">AWS Secrets Manager</text>
+  <text x="582" y="96" class="s">secretsync_aws_secret</text>
+  <text x="582" y="112" class="s">plain value or JSON, tags,</text>
+  <text x="582" y="128" class="s">recovery window on destroy</text>
 
-  <rect x="900" y="56" width="168" height="110" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
-  <rect x="900" y="56" width="40" height="22" fill="#DD344C"/><text x="920" y="71" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">KMS</text>
-  <text x="948" y="72" class="tb">AWS KMS</text>
-  <text x="912" y="98" class="s">optional customer</text>
-  <text x="912" y="114" class="s">managed key via</text>
-  <text x="912" y="130" class="s">kms_key_id</text>
+  <rect x="826" y="54" width="240" height="98" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="826" y="54" width="40" height="22" fill="#DD344C"/><text x="846" y="69" text-anchor="middle" class="badge">SSM</text>
+  <text x="874" y="70" class="tb">SSM Parameter Store</text>
+  <text x="838" y="96" class="s">secretsync_aws_ssm_parameter</text>
+  <text x="838" y="112" class="s">SecureString, Standard or</text>
+  <text x="838" y="128" class="s">Advanced tier</text>
 
-  <rect x="630" y="186" width="438" height="86" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
-  <rect x="630" y="186" width="40" height="22" fill="#DD344C"/><text x="650" y="201" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">IAM</text>
-  <text x="678" y="202" class="tb">AWS credentials for Terraform</text>
-  <text x="642" y="228" class="s">AWS SDK v2 default chain: env vars, SSO / named profile (profile attribute),</text>
-  <text x="642" y="244" class="s">IRSA / EKS Pod Identity, EC2 instance role, GitHub Actions OIDC role.</text>
-  <text x="642" y="260" class="s">Needs secretsmanager:CreateSecret, UpdateSecret, TagResource, DeleteSecret.</text>
+  <rect x="570" y="164" width="496" height="40" fill="#fff" stroke="#DD344C" stroke-width="1.4"/>
+  <rect x="570" y="164" width="40" height="22" fill="#DD344C"/><text x="590" y="179" text-anchor="middle" class="badge">KMS</text>
+  <text x="618" y="181" class="ts">AWS KMS</text>
+  <text x="682" y="181" class="s">optional customer managed key (kms_key_id) for either destination</text>
 
-  <text x="630" y="302" class="grp" fill="#545B64">Consumers read from Secrets Manager</text>
-  <g>
-    <rect x="630" y="314" width="102" height="92" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
-    <rect x="630" y="314" width="40" height="22" fill="#ED7100"/><text x="650" y="329" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">ECS</text>
-    <text x="640" y="356" class="tb">ECS</text>
-    <text x="640" y="374" class="s">task definition</text>
-    <text x="640" y="390" class="s">secrets</text>
+  <text x="570" y="228" class="grp" fill="#545B64">Workloads read them natively</text>
+  <rect x="570" y="238" width="115" height="82" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
+  <rect x="570" y="238" width="40" height="22" fill="#ED7100"/><text x="590" y="253" text-anchor="middle" class="badge">ECS</text>
+  <text x="580" y="278" class="ts">ECS</text>
+  <text x="580" y="294" class="s">task definition</text>
+  <text x="580" y="309" class="s">secrets valueFrom</text>
 
-    <rect x="742" y="314" width="102" height="92" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
-    <rect x="742" y="314" width="40" height="22" fill="#ED7100"/><text x="762" y="329" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">EKS</text>
-    <text x="752" y="356" class="tb">EKS</text>
-    <text x="752" y="374" class="s">External Secrets</text>
-    <text x="752" y="390" class="s">or CSI driver</text>
+  <rect x="697" y="238" width="115" height="82" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
+  <rect x="697" y="238" width="40" height="22" fill="#ED7100"/><text x="717" y="253" text-anchor="middle" class="badge">EKS</text>
+  <text x="707" y="278" class="ts">EKS</text>
+  <text x="707" y="294" class="s">External Secrets</text>
+  <text x="707" y="309" class="s">or CSI driver</text>
 
-    <rect x="854" y="314" width="102" height="92" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
-    <rect x="854" y="314" width="40" height="22" fill="#ED7100"/><text x="874" y="329" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">λ</text>
-    <text x="864" y="356" class="tb">Lambda</text>
-    <text x="864" y="374" class="s">Parameters and</text>
-    <text x="864" y="390" class="s">Secrets extension</text>
+  <rect x="824" y="238" width="115" height="82" fill="#fff" stroke="#ED7100" stroke-width="1.4"/>
+  <rect x="824" y="238" width="40" height="22" fill="#ED7100"/><text x="844" y="254" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">λ</text>
+  <text x="834" y="278" class="ts">Lambda</text>
+  <text x="834" y="294" class="s">Parameters and</text>
+  <text x="834" y="309" class="s">Secrets extension</text>
 
-    <rect x="966" y="314" width="102" height="92" fill="#fff" stroke="#545B64" stroke-width="1.4"/>
-    <rect x="966" y="314" width="40" height="22" fill="#545B64"/><text x="986" y="329" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">SDK</text>
-    <text x="976" y="356" class="tb">Apps</text>
-    <text x="976" y="374" class="s">GetSecretValue</text>
-    <text x="976" y="390" class="s">via the SDK</text>
-  </g>
+  <rect x="951" y="238" width="115" height="82" fill="#fff" stroke="#545B64" stroke-width="1.4"/>
+  <rect x="951" y="238" width="40" height="22" fill="#545B64"/><text x="971" y="253" text-anchor="middle" class="badge">SDK</text>
+  <text x="961" y="278" class="ts">Apps</text>
+  <text x="961" y="294" class="s">GetSecretValue /</text>
+  <text x="961" y="309" class="s">GetParameter</text>
 
   <!-- Other destinations -->
-  <rect x="290" y="300" width="250" height="70" rx="6" fill="#fff" stroke="#879196" stroke-dasharray="4 3"/>
-  <text x="302" y="322" class="tb" fill="#545B64">Also supported</text>
-  <text x="302" y="342" class="s">secretsync_azure_secret → Azure Key Vault</text>
-  <text x="302" y="358" class="s">secretsync_oci_secret → OCI Vault</text>
+  <rect x="550" y="350" width="534" height="84" rx="6" fill="#fff" stroke="#879196" stroke-dasharray="4 3"/>
+  <text x="562" y="370" class="grp" fill="#545B64">Other destinations</text>
+  <g>
+    <rect x="562" y="380" width="96" height="44" rx="4" fill="#F2F3F3" stroke="#4285F4"/>
+    <text x="610" y="398" text-anchor="middle" class="ts">GCP</text>
+    <text x="610" y="414" text-anchor="middle" class="s">Secret Manager</text>
+    <rect x="666" y="380" width="96" height="44" rx="4" fill="#F2F3F3" stroke="#0078D4"/>
+    <text x="714" y="398" text-anchor="middle" class="ts">Azure</text>
+    <text x="714" y="414" text-anchor="middle" class="s">Key Vault</text>
+    <rect x="770" y="380" width="96" height="44" rx="4" fill="#F2F3F3" stroke="#C74634"/>
+    <text x="818" y="398" text-anchor="middle" class="ts">OCI</text>
+    <text x="818" y="414" text-anchor="middle" class="s">Vault</text>
+    <rect x="874" y="380" width="96" height="44" rx="4" fill="#F2F3F3" stroke="#326CE5"/>
+    <text x="922" y="398" text-anchor="middle" class="ts">Kubernetes</text>
+    <text x="922" y="414" text-anchor="middle" class="s">Secret</text>
+    <rect x="978" y="380" width="96" height="44" rx="4" fill="#F2F3F3" stroke="#24292F"/>
+    <text x="1026" y="398" text-anchor="middle" class="ts">GitHub</text>
+    <text x="1026" y="414" text-anchor="middle" class="s">Actions secret</text>
+  </g>
 
-  <!-- flows -->
-  <path d="M220 85 L288 110" class="line"/>
-  <path d="M220 177 L288 152" class="line"/>
-  <text x="228" y="136" class="lbl">read</text>
-  <path d="M540 110 L628 110" class="line"/>
-  <text x="552" y="100" class="lbl">push</text>
-  <path d="M880 110 L898 110" class="line" marker-start="url(#arr)"/>
-  <path d="M415 214 L415 298" class="line" stroke-dasharray="4 3"/>
+  <!-- push flows -->
+  <path d="M500 160 L568 120" class="line"/>
+  <text x="512" y="130" class="lbl">push</text>
+  <path d="M500 310 L548 380" class="line"/>
 </svg>

@@ -38,5 +38,5 @@ resource "secretsync_aws_secret" "kafka_client" {
 #   "sasl_jaas_config":    "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"...\" password=\"...\";"
 # }
 #
-# A template field can only reference onepassword/bitwarden/literal fields
-# in the same map — not another template field.
+# A template field can only reference source fields (any backend) or literal
+# fields in the same map, not another template field.

@@ -1,12 +1,13 @@
 terraform {
   required_providers {
     secretsync = {
-      source = "geek0ps/secret-sync"
+      source  = "geek0ps/secret-sync"
+      version = "~> 0.3"
     }
   }
 }
 
-# The provider block is normally empty. Each data source and resource
-# authenticates independently against its own backend, falling back to that
-# backend's standard environment variables when attributes are omitted.
+# The provider block takes no arguments. Each resource, and each source
+# inside it, authenticates on its own, using its attributes or that
+# service's standard environment variables and credential chain.
 provider "secretsync" {}

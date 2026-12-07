@@ -1,0 +1,75 @@
+---
+page_title: "{{.Name}} Resource - {{.ProviderName}}"
+subcategory: "AWS"
+description: |-
+  Copies a secret from any supported source into AWS Systems Manager Parameter Store as a SecureString.
+---
+
+# {{.Name}} (Resource)
+
+Copies a secret from any supported source into **AWS Systems Manager
+Parameter Store** as a `SecureString`, encrypted with KMS.
+
+Parameter Store is a good fit for configuration-style secrets read by ECS,
+Lambda and EC2. The Standard tier has no storage charge, where Secrets
+Manager charges per secret per month. Use
+[`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/aws_secret)
+instead if you need resource policies, cross-account reads by workloads, or
+values over 8 KB.
+
+## Example Usage
+
+{{ tffile "examples/resources/secretsync_aws_ssm_parameter/resource.tf" }}
+
+## Behaviour
+
+| Action | What happens |
+|---|---|
+| Create | `PutParameter` without overwrite, with `tags`. Fails if the parameter already exists. |
+| Source value changes | `PutParameter` with overwrite, which adds a parameter version. `version` holds the new number. |
+| `description`, `kms_key_id`, `tier` or `tags` change | Updated in place, together with the value. Tags are added or changed with `AddTagsToResource`; removing a key from `tags` does not remove that tag. |
+| `name` or `region` change | The parameter is replaced. |
+| Destroy | `DeleteParameter`. Parameter Store has no recovery window, so the parameter and its history are gone. A parameter that is already gone is ignored. |
+
+Tiers: `Standard` holds values up to 4 KB. `Advanced` holds up to 8 KB and is
+billed per parameter. `Intelligent-Tiering` lets AWS pick the tier from the
+value size. Moving from `Advanced` back to `Standard` is not allowed by AWS.
+
+## IAM permissions
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ssm:PutParameter",
+        "ssm:AddTagsToResource",
+        "ssm:DeleteParameter"
+      ],
+      "Resource": "arn:aws:ssm:*:123456789012:parameter/prod/*"
+    }
+  ]
+}
+```
+
+With a customer managed `kms_key_id`, it also needs `kms:Encrypt` on that
+key. Workloads that read the parameter need `ssm:GetParameter(s)` and
+`kms:Decrypt`.
+
+## Reading the parameter from workloads
+
+| Workload | How |
+|---|---|
+| Amazon ECS | `secrets` in the container definition, `valueFrom` set to the parameter `arn` |
+| AWS Lambda | The AWS Parameters and Secrets Lambda Extension, or `GetParameter` with `WithDecryption` |
+| Amazon EKS | External Secrets Operator with the `ParameterStore` provider, or the Secrets Store CSI Driver |
+| Anything else | `aws ssm get-parameter --name /prod/db/password --with-decryption` |
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import is not supported. Delete an existing parameter, or choose a new name,
+before managing it with this resource.

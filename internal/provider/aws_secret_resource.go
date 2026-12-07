@@ -53,7 +53,7 @@ func (r *AWSSecretResource) Metadata(_ context.Context, req resource.MetadataReq
 
 func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = rschema.Schema{
-		Description: "Reads a secret from 1Password or Bitwarden and pushes it into AWS Secrets Manager. " +
+		Description: "Reads a secret from any supported source and pushes it into AWS Secrets Manager. " +
 			"Push-only: does not detect drift caused by out-of-band changes in AWS, but does detect and " +
 			"re-push when the upstream 1Password/Bitwarden value changes.",
 		Attributes: map[string]rschema.Attribute{
@@ -67,7 +67,8 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"description": rschema.StringAttribute{
-				Optional: true,
+				Optional:    true,
+				Description: "Description stored on the secret.",
 			},
 			"kms_key_id": rschema.StringAttribute{
 				Optional:    true,
@@ -85,6 +86,7 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"tags": rschema.MapAttribute{
 				Optional:    true,
 				ElementType: tftypes.StringType,
+				Description: "Tags to set on the secret.",
 			},
 			"assume_role_arn": rschema.StringAttribute{
 				Optional:    true,

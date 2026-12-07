@@ -4,11 +4,23 @@ Keep one secret store as the source of truth and let Terraform copy secrets to w
 
 [![Terraform Registry](https://img.shields.io/badge/registry-geek0ps%2Fsecret--sync-7B42BC?logo=terraform)](https://registry.terraform.io/providers/geek0ps/secret-sync/latest)
 
-![1Password and Bitwarden feed terraform apply, which pushes secrets into AWS Secrets Manager (optionally encrypted with a KMS key), where ECS, EKS, Lambda and applications read them](images/architecture.svg)
+![Seven sources (1Password, Bitwarden, AWS Secrets Manager, SSM Parameter Store, HashiCorp Vault, GCP Secret Manager, Azure Key Vault) are read by terraform apply, which pushes into AWS Secrets Manager or SSM Parameter Store (optionally with a KMS key) for ECS, EKS, Lambda and apps, or into GCP, Azure, OCI, Kubernetes and GitHub Actions](images/architecture.svg)
 
 Each sync is one resource block. It says where to read the secret from (a `source` block) and where to write it (the resource's own attributes), and does the read-then-write in one Create/Update. Terraform state holds a hash of the value, never the value itself.
 
-The full schema reference is on the [Terraform Registry](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs), generated from `docs/` with [`tfplugindocs`](https://github.com/hashicorp/terraform-plugin-docs). Run `tfplugindocs generate --provider-name secretsync` after any schema change, and commit the result before tagging a release.
+## Documentation
+
+Full documentation is on the [Terraform Registry](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs):
+
+| Guide | Covers |
+|---|---|
+| [Getting started on AWS](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/getting-started) | 1Password → Secrets Manager → an ECS task, end to end |
+| [Sources](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/sources) | Every source, with its authentication options |
+| [Combining values with fields](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/fields-and-templates) | One secret from several stores, literals and templates |
+| [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/cross-account-aws) | `assume_role_arn`, with the reader and writer IAM roles |
+| [Running in CI](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/running-in-ci) | Scheduled GitHub Actions runs with OIDC to AWS |
+
+Each resource page lists what the resource does on create, update and destroy, the IAM or RBAC permissions it needs, and how workloads read the result.
 
 ## Installation
 
@@ -17,7 +29,7 @@ terraform {
   required_providers {
     secretsync = {
       source  = "geek0ps/secret-sync"
-      version = "~> 0.2"
+      version = "~> 0.3"
     }
   }
 }
@@ -208,6 +220,7 @@ The minimum policy for the identity running Terraform, scoped to a name prefix:
       "Action": [
         "secretsmanager:CreateSecret",
         "secretsmanager:UpdateSecret",
+        "secretsmanager:RestoreSecret",
         "secretsmanager:TagResource",
         "secretsmanager:DeleteSecret"
       ],
@@ -272,8 +285,10 @@ filesystem-mirror location instead, if you'd rather test through a real
 
 ## Publishing a new release
 
-1. Regenerate docs if the schema changed, and commit the result:
+1. Regenerate docs if the schema, examples or `templates/` changed, and commit the result:
    `tfplugindocs generate --provider-name secretsync --rendered-provider-name secretsync`.
+   `docs/` is generated: edit `templates/` (page text and guides), `examples/` (HCL)
+   or the schema descriptions in `internal/provider/`, never `docs/` directly.
 2. Bump the version and tag it: `git tag v0.3.0 && git push origin v0.3.0`.
 3. The `Release` GitHub Actions workflow (`.github/workflows/release.yml`)
    runs GoReleaser, cross-compiles for all supported platforms, and signs the

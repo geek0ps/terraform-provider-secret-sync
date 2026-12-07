@@ -57,7 +57,7 @@ func (r *GCPSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Description:   "Regions for user-managed replication, e.g. [\"europe-west2\"]. If unset, Google replicates automatically. Changing it replaces the secret.",
 				PlanModifiers: []planmodifier.List{listplanmodifier.RequiresReplace()},
 			},
-			"labels": rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType},
+			"labels": rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType, Description: "Labels to set on the secret. Keys and values must follow GCP label rules (lowercase letters, digits, - and _)."},
 			"disable_previous_versions": rschema.BoolAttribute{
 				Optional: true,
 				Computed: true,

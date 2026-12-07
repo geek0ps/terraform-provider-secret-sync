@@ -78,8 +78,8 @@ func (r *KubernetesSecretResource) Schema(_ context.Context, _ resource.SchemaRe
 				Default:     stringdefault.StaticString("value"),
 				Description: "Data key for a single-value source. Ignored with fields, where each field is its own key. Defaults to \"value\".",
 			},
-			"labels":      rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType},
-			"annotations": rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType},
+			"labels":      rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType, Description: "Labels to set on the Secret. app.kubernetes.io/managed-by=terraform-secret-sync is always added."},
+			"annotations": rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType, Description: "Annotations to set on the Secret."},
 			"kubeconfig_path": rschema.StringAttribute{
 				Optional:    true,
 				Description: "Path to a kubeconfig. Falls back to KUBECONFIG, ~/.kube/config, then in-cluster config.",

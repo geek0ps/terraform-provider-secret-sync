@@ -43,7 +43,7 @@ func (r *AzureSecretResource) Metadata(_ context.Context, req resource.MetadataR
 
 func (r *AzureSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = rschema.Schema{
-		Description: "Reads a secret from 1Password or Bitwarden and pushes it into Azure Key Vault. " +
+		Description: "Reads a secret from any supported source and pushes it into Azure Key Vault. " +
 			"Push-only: does not detect drift caused by out-of-band changes in Key Vault, but does detect " +
 			"and re-push when the upstream 1Password/Bitwarden value changes.",
 		Attributes: map[string]rschema.Attribute{
@@ -60,11 +60,13 @@ func (r *AzureSecretResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Description: "The Key Vault secret name.",
 			},
 			"content_type": rschema.StringAttribute{
-				Optional: true,
+				Optional:    true,
+				Description: "Content type hint stored with the secret, e.g. application/json.",
 			},
 			"tags": rschema.MapAttribute{
 				Optional:    true,
 				ElementType: tftypes.StringType,
+				Description: "Tags to set on the secret.",
 			},
 			"version": rschema.StringAttribute{
 				Computed:    true,

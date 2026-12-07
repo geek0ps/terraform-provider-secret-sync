@@ -131,10 +131,12 @@ func bitwardenAttributes() map[string]schema.Attribute {
 			Description: "Bitwarden Secrets Manager machine account access token. Falls back to the BWS_ACCESS_TOKEN environment variable.",
 		},
 		"api_url": schema.StringAttribute{
-			Optional: true,
+			Optional:    true,
+			Description: "Bitwarden API URL, for self-hosted or EU-region servers (passed to bws as BWS_SERVER_URL). Defaults to the US cloud.",
 		},
 		"identity_url": schema.StringAttribute{
-			Optional: true,
+			Optional:    true,
+			Description: "Bitwarden identity URL, for self-hosted or EU-region servers (passed to bws as BWS_IDENTITY_URL). Defaults to the US cloud.",
 		},
 	}
 }

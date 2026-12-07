@@ -44,7 +44,7 @@ func (r *OCISecretResource) Metadata(_ context.Context, req resource.MetadataReq
 
 func (r *OCISecretResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = rschema.Schema{
-		Description: "Reads a secret from 1Password or Bitwarden and pushes it into OCI Vault. Push-only: " +
+		Description: "Reads a secret from any supported source and pushes it into OCI Vault. Push-only: " +
 			"does not detect drift caused by out-of-band changes in OCI, but does detect and re-push when " +
 			"the upstream 1Password/Bitwarden value changes.",
 		Attributes: map[string]rschema.Attribute{
@@ -65,7 +65,8 @@ func (r *OCISecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Description: "OCID of the KMS master encryption key used to encrypt the secret.",
 			},
 			"secret_name": rschema.StringAttribute{
-				Required: true,
+				Required:    true,
+				Description: "Name of the secret in the vault. Must be unique within the compartment.",
 			},
 			"config_file_profile": rschema.StringAttribute{
 				Optional:    true,

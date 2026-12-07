@@ -54,7 +54,7 @@ func (r *AWSSSMParameterResource) Schema(_ context.Context, _ resource.SchemaReq
 		Attributes: map[string]rschema.Attribute{
 			"id":          idAttribute("The parameter name."),
 			"name":        replaceString("Parameter name, e.g. /prod/db/password. Changing it replaces the parameter.", true),
-			"description": rschema.StringAttribute{Optional: true},
+			"description": rschema.StringAttribute{Optional: true, Description: "Description stored on the parameter."},
 			"kms_key_id": rschema.StringAttribute{
 				Optional:    true,
 				Description: "KMS key ID, ARN or alias for the SecureString. Defaults to the AWS managed key alias/aws/ssm.",
@@ -69,7 +69,7 @@ func (r *AWSSSMParameterResource) Schema(_ context.Context, _ resource.SchemaReq
 			"region":          replaceString("AWS region. Changing it replaces the parameter.", false),
 			"profile":         rschema.StringAttribute{Optional: true, Description: "Named AWS profile."},
 			"assume_role_arn": rschema.StringAttribute{Optional: true, Description: "IAM role to assume, e.g. to write into another account."},
-			"tags":            rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType},
+			"tags":            rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType, Description: "Tags to set on the parameter."},
 			"arn":             idAttribute("Parameter ARN."),
 			"version": rschema.Int64Attribute{
 				Computed:    true,
