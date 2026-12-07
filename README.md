@@ -184,8 +184,8 @@ Use the resource's `arn` output to wire these up in the same Terraform configura
 
 ### Things to know on AWS
 
-- **`terraform destroy` deletes immediately.** Delete uses `ForceDeleteWithoutRecovery`, so there's no 7–30 day recovery window. Use `prevent_destroy` on production secrets.
-- **Renaming:** changing `name` doesn't create a new secret yet. Remove the resource and add it again under the new name.
+- **Deleting keeps a recovery window.** `terraform destroy` schedules deletion with `recovery_window_in_days` (default 30, 7–30 allowed), so the secret can be restored with `aws secretsmanager restore-secret`. Set it to `0` to delete immediately. If you create a secret again under a name that's still pending deletion, the provider restores it and writes the new value, instead of failing.
+- **Renaming:** changing `name` or `region` replaces the secret. The new one is created and the old one goes into its recovery window.
 - **Rotation** is driven by the source. Rotate in 1Password or Bitwarden, and the next `terraform apply` pushes the new value. Don't enable Secrets Manager rotation on these secrets, or the two will overwrite each other.
 
 ## Building and testing locally
@@ -239,8 +239,10 @@ filesystem-mirror location instead, if you'd rather test through a real
   SDK, to avoid that SDK's per-platform native library dependency and keep
   this provider a single static Go binary.
 - No `Import` support.
+- Before v0.2.0, `terraform destroy` deleted secrets with no recovery window, and renaming a secret failed. After upgrading, the first plan shows an in-place update that sets `recovery_window_in_days = 30` on each existing secret. Applying it rewrites the same value.
 - Unit tests cover the `fields`/`literal`/`template` resolution logic
-  (`internal/provider/source_test.go`), but there are no acceptance tests
+  (`internal/provider/source_test.go`) and the AWS delete, restore and
+  replace behaviour (`internal/provider/aws_secret_resource_test.go`), but there are no acceptance tests
   against live backends — none of the four backends have credentials
   available in this repo's environment to test against.
 - Release builds are `linux/amd64` only for now (see `.goreleaser.yml`): the

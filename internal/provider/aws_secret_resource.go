@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -10,6 +12,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager/types"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	rschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	tftypes "github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -35,6 +41,7 @@ type awsSecretModel struct {
 	Region          tftypes.String     `tfsdk:"region"`
 	Profile         tftypes.String     `tfsdk:"profile"`
 	Tags            tftypes.Map        `tfsdk:"tags"`
+	RecoveryWindow  tftypes.Int64      `tfsdk:"recovery_window_in_days"`
 	ARN             tftypes.String     `tfsdk:"arn"`
 	SourceValueHash tftypes.String     `tfsdk:"source_value_hash"`
 	Source          *secretSourceModel `tfsdk:"source"`
@@ -55,8 +62,9 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Description: "The secret name, used as the resource ID.",
 			},
 			"name": rschema.StringAttribute{
-				Required:    true,
-				Description: "The Secrets Manager secret name.",
+				Required:      true,
+				Description:   "The Secrets Manager secret name. Changing it replaces the secret.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"description": rschema.StringAttribute{
 				Optional: true,
@@ -66,8 +74,9 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Description: "KMS key ID or ARN used to encrypt the secret. Defaults to the account's default Secrets Manager key.",
 			},
 			"region": rschema.StringAttribute{
-				Optional:    true,
-				Description: "AWS region. Falls back to the default AWS SDK credential/config chain.",
+				Optional:      true,
+				Description:   "AWS region. Falls back to the default AWS SDK credential/config chain. Changing it replaces the secret.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"profile": rschema.StringAttribute{
 				Optional:    true,
@@ -76,6 +85,14 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"tags": rschema.MapAttribute{
 				Optional:    true,
 				ElementType: tftypes.StringType,
+			},
+			"recovery_window_in_days": rschema.Int64Attribute{
+				Optional: true,
+				Computed: true,
+				Default:  int64default.StaticInt64(30),
+				Description: "Days Secrets Manager keeps the secret recoverable after `terraform destroy`: 7 to 30. " +
+					"Set 0 to delete immediately with no recovery. Defaults to 30.",
+				Validators: []validator.Int64{recoveryWindowValidator{}},
 			},
 			"arn": rschema.StringAttribute{
 				Computed:    true,
@@ -135,49 +152,21 @@ func (r *AWSSecretResource) push(ctx context.Context, data *awsSecretModel, isCr
 
 	var arn string
 	if isCreate {
-		tags, err := tagsToAWS(ctx, data.Tags)
-		if err != nil {
-			return fmt.Errorf("invalid tags: %w", err)
+		arn, err = r.create(ctx, client, data, value)
+		if isScheduledForDeletion(err) {
+			// A secret with this name was destroyed but is still inside its
+			// recovery window: bring it back and overwrite it.
+			name := data.Name.ValueString()
+			if _, rerr := client.RestoreSecret(ctx, &secretsmanager.RestoreSecretInput{SecretId: aws.String(name)}); rerr != nil {
+				return fmt.Errorf("secret %q is scheduled for deletion and could not be restored: %w", name, rerr)
+			}
+			arn, err = r.update(ctx, client, data, value)
 		}
-		input := &secretsmanager.CreateSecretInput{
-			Name:         aws.String(data.Name.ValueString()),
-			SecretString: aws.String(value),
-			Tags:         tags,
-		}
-		if v := data.Description.ValueString(); v != "" {
-			input.Description = aws.String(v)
-		}
-		if v := data.KmsKeyID.ValueString(); v != "" {
-			input.KmsKeyId = aws.String(v)
-		}
-		out, err := client.CreateSecret(ctx, input)
-		if err != nil {
-			return err
-		}
-		arn = aws.ToString(out.ARN)
 	} else {
-		input := &secretsmanager.UpdateSecretInput{
-			SecretId:     aws.String(data.Name.ValueString()),
-			SecretString: aws.String(value),
-		}
-		if v := data.Description.ValueString(); v != "" {
-			input.Description = aws.String(v)
-		}
-		if v := data.KmsKeyID.ValueString(); v != "" {
-			input.KmsKeyId = aws.String(v)
-		}
-		out, err := client.UpdateSecret(ctx, input)
-		if err != nil {
-			return err
-		}
-		arn = aws.ToString(out.ARN)
-
-		if tags, err := tagsToAWS(ctx, data.Tags); err == nil {
-			_, _ = client.TagResource(ctx, &secretsmanager.TagResourceInput{
-				SecretId: aws.String(data.Name.ValueString()),
-				Tags:     tags,
-			})
-		}
+		arn, err = r.update(ctx, client, data, value)
+	}
+	if err != nil {
+		return err
 	}
 
 	hash, err := hashSource(ctx, data.Source)
@@ -190,6 +179,97 @@ func (r *AWSSecretResource) push(ctx context.Context, data *awsSecretModel, isCr
 	data.SourceValueHash = tftypes.StringValue(hash)
 
 	return nil
+}
+
+func (r *AWSSecretResource) create(ctx context.Context, client *secretsmanager.Client, data *awsSecretModel, value string) (string, error) {
+	tags, err := tagsToAWS(ctx, data.Tags)
+	if err != nil {
+		return "", fmt.Errorf("invalid tags: %w", err)
+	}
+	input := &secretsmanager.CreateSecretInput{
+		Name:         aws.String(data.Name.ValueString()),
+		SecretString: aws.String(value),
+		Tags:         tags,
+	}
+	if v := data.Description.ValueString(); v != "" {
+		input.Description = aws.String(v)
+	}
+	if v := data.KmsKeyID.ValueString(); v != "" {
+		input.KmsKeyId = aws.String(v)
+	}
+	out, err := client.CreateSecret(ctx, input)
+	if err != nil {
+		return "", err
+	}
+	return aws.ToString(out.ARN), nil
+}
+
+func (r *AWSSecretResource) update(ctx context.Context, client *secretsmanager.Client, data *awsSecretModel, value string) (string, error) {
+	input := &secretsmanager.UpdateSecretInput{
+		SecretId:     aws.String(data.Name.ValueString()),
+		SecretString: aws.String(value),
+	}
+	if v := data.Description.ValueString(); v != "" {
+		input.Description = aws.String(v)
+	}
+	if v := data.KmsKeyID.ValueString(); v != "" {
+		input.KmsKeyId = aws.String(v)
+	}
+	out, err := client.UpdateSecret(ctx, input)
+	if err != nil {
+		return "", err
+	}
+
+	if tags, err := tagsToAWS(ctx, data.Tags); err == nil && len(tags) > 0 {
+		_, _ = client.TagResource(ctx, &secretsmanager.TagResourceInput{
+			SecretId: aws.String(data.Name.ValueString()),
+			Tags:     tags,
+		})
+	}
+	return aws.ToString(out.ARN), nil
+}
+
+// isScheduledForDeletion reports whether CreateSecret failed because a secret
+// with the same name is pending deletion (inside its recovery window).
+func isScheduledForDeletion(err error) bool {
+	var ire *types.InvalidRequestException
+	return errors.As(err, &ire) && strings.Contains(strings.ToLower(ire.ErrorMessage()), "scheduled for deletion")
+}
+
+// deleteSecretInput turns recovery_window_in_days into a DeleteSecret request:
+// 0 deletes immediately, 7–30 schedules deletion with that recovery window.
+func deleteSecretInput(name string, recoveryWindow tftypes.Int64) *secretsmanager.DeleteSecretInput {
+	input := &secretsmanager.DeleteSecretInput{SecretId: aws.String(name)}
+	days := int64(30) // state written by v0.1.x has no value: use the safe default
+	if !recoveryWindow.IsNull() && !recoveryWindow.IsUnknown() {
+		days = recoveryWindow.ValueInt64()
+	}
+	if days == 0 {
+		input.ForceDeleteWithoutRecovery = aws.Bool(true)
+	} else {
+		input.RecoveryWindowInDays = aws.Int64(days)
+	}
+	return input
+}
+
+type recoveryWindowValidator struct{}
+
+func (recoveryWindowValidator) Description(context.Context) string {
+	return "must be 0, or between 7 and 30"
+}
+
+func (v recoveryWindowValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v recoveryWindowValidator) ValidateInt64(ctx context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if d := req.ConfigValue.ValueInt64(); d != 0 && (d < 7 || d > 30) {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid recovery window",
+			fmt.Sprintf("recovery_window_in_days %s, got %d.", v.Description(ctx), d))
+	}
 }
 
 func (r *AWSSecretResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -255,10 +335,7 @@ func (r *AWSSecretResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 
-	_, err = client.DeleteSecret(ctx, &secretsmanager.DeleteSecretInput{
-		SecretId:                   aws.String(data.Name.ValueString()),
-		ForceDeleteWithoutRecovery: aws.Bool(true),
-	})
+	_, err = client.DeleteSecret(ctx, deleteSecretInput(data.Name.ValueString(), data.RecoveryWindow))
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to Delete AWS Secret", err.Error())
 		return

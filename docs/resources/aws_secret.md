@@ -127,14 +127,15 @@ resource "secretsync_aws_secret" "kafka_client" {
 
 ### Required
 
-- `name` (String) The Secrets Manager secret name.
+- `name` (String) The Secrets Manager secret name. Changing it replaces the secret.
 
 ### Optional
 
 - `description` (String)
 - `kms_key_id` (String) KMS key ID or ARN used to encrypt the secret. Defaults to the account's default Secrets Manager key.
 - `profile` (String) Named AWS profile to use. Falls back to the default AWS SDK credential/config chain.
-- `region` (String) AWS region. Falls back to the default AWS SDK credential/config chain.
+- `recovery_window_in_days` (Number) Days Secrets Manager keeps the secret recoverable after `terraform destroy`: 7 to 30. Set 0 to delete immediately with no recovery. Defaults to 30.
+- `region` (String) AWS region. Falls back to the default AWS SDK credential/config chain. Changing it replaces the secret.
 - `source` (Block, Optional) Where to read the secret value from. Exactly one of onepassword, bitwarden, or fields must be set. (see [below for nested schema](#nestedblock--source))
 - `tags` (Map of String)
 
