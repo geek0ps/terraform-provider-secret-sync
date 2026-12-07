@@ -307,6 +307,7 @@ filesystem-mirror location instead, if you'd rather test through a real
   SDK, to avoid that SDK's per-platform native library dependency and keep
   this provider a single static Go binary.
 - No `Import` support.
+- Before v0.3.1, changing `name` or `vault_url` on `secretsync_azure_secret` wrote a second secret and left the old one behind, and changing `secret_name`, `compartment_id`, `vault_id` or `key_id` on `secretsync_oci_secret` did nothing. They now replace the secret. Existing resources need no migration.
 - Before v0.2.0, `terraform destroy` deleted secrets with no recovery window, and renaming a secret failed. After upgrading, the first plan shows an in-place update that sets `recovery_window_in_days = 30` on each existing secret. Applying it rewrites the same value.
 - Unit tests cover `fields`/`literal`/`template` resolution, the AWS
   delete, restore and replace behaviour, the Vault and GCP sources against

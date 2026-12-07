@@ -18,7 +18,7 @@ func NewAzureSecretResource() resource.Resource {
 	return &AzureSecretResource{}
 }
 
-// AzureSecretResource reads a secret from 1Password or Bitwarden (via its
+// AzureSecretResource reads a secret from any supported source (via its
 // embedded "source" block) and pushes the value into Azure Key Vault — one
 // block does both the read and the write. It never compares against what's
 // actually stored in Key Vault (push-only, no destination drift detection),
@@ -45,20 +45,14 @@ func (r *AzureSecretResource) Schema(_ context.Context, _ resource.SchemaRequest
 	resp.Schema = rschema.Schema{
 		Description: "Reads a secret from any supported source and pushes it into Azure Key Vault. " +
 			"Push-only: does not detect drift caused by out-of-band changes in Key Vault, but does detect " +
-			"and re-push when the upstream 1Password/Bitwarden value changes.",
+			"and re-push when the source value changes.",
 		Attributes: map[string]rschema.Attribute{
 			"id": rschema.StringAttribute{
 				Computed:    true,
 				Description: "The Key Vault secret identifier (vault_url/name).",
 			},
-			"vault_url": rschema.StringAttribute{
-				Required:    true,
-				Description: "Key Vault URL, e.g. https://my-vault.vault.azure.net.",
-			},
-			"name": rschema.StringAttribute{
-				Required:    true,
-				Description: "The Key Vault secret name.",
-			},
+			"vault_url": replaceString("Key Vault URL, e.g. https://my-vault.vault.azure.net. Changing it replaces the secret.", true),
+			"name":      replaceString("The Key Vault secret name. Changing it replaces the secret.", true),
 			"content_type": rschema.StringAttribute{
 				Optional:    true,
 				Description: "Content type hint stored with the secret, e.g. application/json.",

@@ -33,11 +33,14 @@ resource "secretsync_oci_secret" "db" {
 |---|---|
 | Create | `CreateSecret` in the given compartment and vault. Fails if a secret with that name already exists there. |
 | Source value changes | `UpdateSecret` adds a new secret version, which becomes current. |
+| `secret_name`, `compartment_id`, `vault_id` or `key_id` change | The secret is replaced: the old one is scheduled for deletion, then the new one is created. |
 | Destroy | `ScheduleSecretDeletion`. The secret stays recoverable until OCI's default waiting period ends; cancel with `oci vault secret cancel-secret-deletion`. |
 
-~> The secret is tracked by its OCID. Changing `secret_name`,
-`compartment_id`, `vault_id` or `key_id` after creation does not move or
-rename the secret. Destroy and recreate the resource to change them.
+~> A secret that is pending deletion still holds its name. If a change
+replaces the secret but keeps the same `secret_name` in the same vault (for
+example changing only `key_id`), creating the new one fails. Change the name
+as well, or cancel the old secret's deletion and remove the resource from
+state.
 
 ## Permissions
 
@@ -57,10 +60,10 @@ Allow group secret-sync to use keys in compartment prod
 
 ### Required
 
-- `compartment_id` (String) OCID of the compartment that owns the secret.
-- `key_id` (String) OCID of the KMS master encryption key used to encrypt the secret.
-- `secret_name` (String) Name of the secret in the vault. Must be unique within the compartment.
-- `vault_id` (String) OCID of the OCI Vault.
+- `compartment_id` (String) OCID of the compartment that owns the secret. Changing it replaces the secret.
+- `key_id` (String) OCID of the KMS master encryption key used to encrypt the secret. Changing it replaces the secret.
+- `secret_name` (String) Name of the secret in the vault. Must be unique within the compartment. Changing it replaces the secret.
+- `vault_id` (String) OCID of the OCI Vault. Changing it replaces the secret.
 
 ### Optional
 

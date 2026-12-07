@@ -24,7 +24,7 @@ func NewAWSSecretResource() resource.Resource {
 	return &AWSSecretResource{}
 }
 
-// AWSSecretResource reads a secret from 1Password or Bitwarden (via its
+// AWSSecretResource reads a secret from any supported source (via its
 // embedded "source" block) and pushes the value into AWS Secrets Manager —
 // one block does both the read and the write. It never compares against
 // what's actually stored in AWS (push-only, no destination drift
@@ -55,7 +55,7 @@ func (r *AWSSecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	resp.Schema = rschema.Schema{
 		Description: "Reads a secret from any supported source and pushes it into AWS Secrets Manager. " +
 			"Push-only: does not detect drift caused by out-of-band changes in AWS, but does detect and " +
-			"re-push when the upstream 1Password/Bitwarden value changes.",
+			"re-push when the source value changes.",
 		Attributes: map[string]rschema.Attribute{
 			"id": rschema.StringAttribute{
 				Computed:    true,

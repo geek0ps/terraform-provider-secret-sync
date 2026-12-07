@@ -18,7 +18,7 @@ func NewOCISecretResource() resource.Resource {
 	return &OCISecretResource{}
 }
 
-// OCISecretResource reads a secret from 1Password or Bitwarden (via its
+// OCISecretResource reads a secret from any supported source (via its
 // embedded "source" block) and pushes the value into OCI Vault — one block
 // does both the read and the write. It never compares against what's
 // actually stored in OCI (push-only, no destination drift detection), but
@@ -46,28 +46,16 @@ func (r *OCISecretResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	resp.Schema = rschema.Schema{
 		Description: "Reads a secret from any supported source and pushes it into OCI Vault. Push-only: " +
 			"does not detect drift caused by out-of-band changes in OCI, but does detect and re-push when " +
-			"the upstream 1Password/Bitwarden value changes.",
+			"the source value changes.",
 		Attributes: map[string]rschema.Attribute{
 			"id": rschema.StringAttribute{
 				Computed:    true,
 				Description: "The OCID of the created secret.",
 			},
-			"compartment_id": rschema.StringAttribute{
-				Required:    true,
-				Description: "OCID of the compartment that owns the secret.",
-			},
-			"vault_id": rschema.StringAttribute{
-				Required:    true,
-				Description: "OCID of the OCI Vault.",
-			},
-			"key_id": rschema.StringAttribute{
-				Required:    true,
-				Description: "OCID of the KMS master encryption key used to encrypt the secret.",
-			},
-			"secret_name": rschema.StringAttribute{
-				Required:    true,
-				Description: "Name of the secret in the vault. Must be unique within the compartment.",
-			},
+			"compartment_id": replaceString("OCID of the compartment that owns the secret. Changing it replaces the secret.", true),
+			"vault_id":       replaceString("OCID of the OCI Vault. Changing it replaces the secret.", true),
+			"key_id":         replaceString("OCID of the KMS master encryption key used to encrypt the secret. Changing it replaces the secret.", true),
+			"secret_name":    replaceString("Name of the secret in the vault. Must be unique within the compartment. Changing it replaces the secret.", true),
 			"config_file_profile": rschema.StringAttribute{
 				Optional:    true,
 				Description: "Named profile in ~/.oci/config to use. If unset and no default config file is found, falls back to instance principal auth.",

@@ -36,16 +36,13 @@ resource "secretsync_azure_secret" "db" {
 |---|---|
 | Create | `SetSecret` with `content_type` and `tags`. If the secret already exists, a new version is added to it. |
 | Source value, `content_type` or `tags` change | `SetSecret` adds a new version. `version` holds its ID. |
+| `vault_url` or `name` change | The secret is replaced: the old one is deleted, then the new one is created. |
 | Destroy | `DeleteSecret`. On vaults with soft delete (the default for all new vaults), the secret stays recoverable for the vault's retention period. |
 
 ~> While a deleted secret is in its soft-delete retention period, creating a
 secret with the same name fails. Recover it with
 `az keyvault secret recover`, or purge it with `az keyvault secret purge`,
 before applying again.
-
-~> Changing `name` or `vault_url` writes to the new location but does not
-delete the old secret. Remove it by hand, or destroy and recreate the
-resource instead.
 
 ## Permissions
 
@@ -62,8 +59,8 @@ secret permissions `Set` and `Delete`.
 
 ### Required
 
-- `name` (String) The Key Vault secret name.
-- `vault_url` (String) Key Vault URL, e.g. https://my-vault.vault.azure.net.
+- `name` (String) The Key Vault secret name. Changing it replaces the secret.
+- `vault_url` (String) Key Vault URL, e.g. https://my-vault.vault.azure.net. Changing it replaces the secret.
 
 ### Optional
 
