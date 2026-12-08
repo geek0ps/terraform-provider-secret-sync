@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     secretsync = {
-      source = "geek0ps/secret-sync"
+      source = "geek0ps/secretsync"
     }
   }
 }

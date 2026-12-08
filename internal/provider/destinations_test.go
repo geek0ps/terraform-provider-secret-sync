@@ -207,7 +207,7 @@ func TestKubernetesSecretPush(t *testing.T) {
 	if string(s.Data["username"]) != "app" || string(s.Data["password"]) != "s3cret" || len(s.Data) != 2 {
 		t.Fatalf("fields should become separate keys: %v", s.Data)
 	}
-	if s.Labels[managedByLabel] != "terraform-secret-sync" {
+	if s.Labels[managedByLabel] != "terraform-secretsync" {
 		t.Fatalf("labels = %v", s.Labels)
 	}
 

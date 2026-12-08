@@ -48,7 +48,7 @@ can use AWS IAM auth with the same role, so it needs nothing extra either.
 ## 3. The workflow
 
 ```yaml
-name: secret-sync
+name: secretsync
 
 on:
   push:
@@ -61,7 +61,7 @@ permissions:
   id-token: write
   contents: read
 
-concurrency: secret-sync
+concurrency: secretsync
 
 jobs:
   apply:
@@ -71,7 +71,7 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::123456789012:role/secret-sync-ci
+          role-to-assume: arn:aws:iam::123456789012:role/secretsync-ci
           aws-region: eu-west-2
 
       - uses: hashicorp/setup-terraform@v3

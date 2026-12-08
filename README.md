@@ -1,8 +1,8 @@
-# terraform-provider-secret-sync
+# terraform-provider-secretsync
 
 Keep one secret store as the source of truth and let Terraform copy secrets to wherever your workloads read them: **AWS Secrets Manager** and **SSM Parameter Store** for ECS, EKS and Lambda, plus GCP Secret Manager, Azure Key Vault, OCI Vault, Kubernetes Secrets and GitHub Actions secrets. Read from 1Password, Bitwarden, AWS Secrets Manager, SSM, HashiCorp Vault, GCP Secret Manager or Azure Key Vault, across accounts and clouds. No copying values by hand and no secret values in your Terraform code. State keeps only a hash of each synced value.
 
-[![Terraform Registry](https://img.shields.io/badge/registry-geek0ps%2Fsecret--sync-7B42BC?logo=terraform)](https://registry.terraform.io/providers/geek0ps/secret-sync/latest)
+[![Terraform Registry](https://img.shields.io/badge/registry-geek0ps%2Fsecretsync-7B42BC?logo=terraform)](https://registry.terraform.io/providers/geek0ps/secretsync/latest)
 
 ![Seven sources (1Password, Bitwarden, AWS Secrets Manager, SSM Parameter Store, HashiCorp Vault, GCP Secret Manager, Azure Key Vault) are read by terraform apply, which pushes into AWS Secrets Manager or SSM Parameter Store (optionally with a KMS key) for ECS, EKS, Lambda and apps, or into GCP, Azure, OCI, Kubernetes and GitHub Actions](images/architecture.svg)
 
@@ -10,15 +10,15 @@ Each sync is one resource block. It says where to read the secret from (a `sourc
 
 ## Documentation
 
-Full documentation is on the [Terraform Registry](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs):
+Full documentation is on the [Terraform Registry](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs):
 
 | Guide | Covers |
 |---|---|
-| [Getting started on AWS](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/getting-started) | 1Password → Secrets Manager → an ECS task, end to end |
-| [Sources](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/sources) | Every source, with its authentication options |
-| [Combining values with fields](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/fields-and-templates) | One secret from several stores, literals and templates |
-| [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/cross-account-aws) | `assume_role_arn`, with the reader and writer IAM roles |
-| [Running in CI](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/running-in-ci) | Scheduled GitHub Actions runs with OIDC to AWS |
+| [Getting started on AWS](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/getting-started) | 1Password → Secrets Manager → an ECS task, end to end |
+| [Sources](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/sources) | Every source, with its authentication options |
+| [Combining values with fields](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/fields-and-templates) | One secret from several stores, literals and templates |
+| [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/cross-account-aws) | `assume_role_arn`, with the reader and writer IAM roles |
+| [Running in CI](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/running-in-ci) | Scheduled GitHub Actions runs with OIDC to AWS |
 
 Each resource page lists what the resource does on create, update and destroy, the IAM or RBAC permissions it needs, and how workloads read the result.
 
@@ -28,8 +28,8 @@ Each resource page lists what the resource does on create, update and destroy, t
 terraform {
   required_providers {
     secretsync = {
-      source  = "geek0ps/secret-sync"
-      version = "~> 0.3"
+      source  = "geek0ps/secretsync"
+      version = "~> 0.4"
     }
   }
 }
@@ -47,6 +47,20 @@ resource "secretsync_aws_secret" "db" {
   }
 }
 ```
+
+## Moving from `geek0ps/secret-sync`
+
+Up to v0.3.2 this provider was published as `geek0ps/secret-sync`. From v0.4.0 it is `geek0ps/secretsync`, so the Registry address matches the `secretsync_` resource names. Resource names and arguments are unchanged. To move:
+
+1. Change `source` in `required_providers` to `"geek0ps/secretsync"` and `version` to `"~> 0.4"`.
+2. Run `terraform init -upgrade`.
+3. Point existing state at the new address:
+
+   ```sh
+   terraform state replace-provider registry.terraform.io/geek0ps/secret-sync registry.terraform.io/geek0ps/secretsync
+   ```
+
+4. Run `terraform plan`. Kubernetes Secrets show their `app.kubernetes.io/managed-by` label changing to `terraform-secretsync` on the next update; nothing else changes.
 
 ## Important: push-only against the destination, but source changes still propagate
 
@@ -263,7 +277,7 @@ working on the provider itself, build the binary and point Terraform at it
 directly instead of a published release:
 
 ```sh
-go build -o terraform-provider-secret-sync .
+go build -o terraform-provider-secretsync .
 ```
 
 Add a `dev_overrides` block to `~/.terraformrc` (or a project-local rc file,
@@ -272,13 +286,13 @@ see `test/dev.tfrc` for an example):
 ```hcl
 provider_installation {
   dev_overrides {
-    "geek0ps/secret-sync" = "/path/to/terraform-secrets-sync"
+    "geek0ps/secretsync" = "/path/to/terraform-secrets-sync"
   }
   direct {}
 }
 ```
 
-Then run `go build -o terraform-provider-secret-sync .` before each
+Then run `go build -o terraform-provider-secretsync .` before each
 `terraform plan`/`apply` — no `terraform init` needed while overrides are
 active. `make install` is also available to copy the binary into a local
 filesystem-mirror location instead, if you'd rather test through a real
@@ -290,7 +304,7 @@ filesystem-mirror location instead, if you'd rather test through a real
    `tfplugindocs generate --provider-name secretsync --rendered-provider-name secretsync`.
    `docs/` is generated: edit `templates/` (page text and guides), `examples/` (HCL)
    or the schema descriptions in `internal/provider/`, never `docs/` directly.
-2. Bump the version and tag it: `git tag v0.3.0 && git push origin v0.3.0`.
+2. Bump the version and tag it: `git tag v0.4.0 && git push origin v0.4.0`.
 3. The `Release` GitHub Actions workflow (`.github/workflows/release.yml`)
    runs GoReleaser, cross-compiles for all supported platforms, and signs the
    checksums file with the GPG key configured via the `GPG_PRIVATE_KEY`/

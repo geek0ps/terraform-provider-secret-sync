@@ -151,7 +151,7 @@ resource "secretsync_aws_secret" "replica" {
 }
 ```
 
-See [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/cross-account-aws)
+See [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/cross-account-aws)
 for the IAM roles this needs.
 
 ## Behaviour

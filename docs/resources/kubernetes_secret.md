@@ -13,7 +13,7 @@ Amazon EKS or any other cluster.
 This writes the Secret directly from Terraform, with nothing to install in
 the cluster. If you would rather have the cluster pull secrets itself, sync
 into AWS Secrets Manager with
-[`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/aws_secret)
+[`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/aws_secret)
 and run External Secrets Operator instead.
 
 ## Example Usage
@@ -56,8 +56,8 @@ mount them as files.
 | `namespace`, `name` or `type` change | The Secret is replaced. |
 | Destroy | Deletes the Secret. A Secret that is already gone is ignored. |
 
-The label `app.kubernetes.io/managed-by: terraform-secret-sync` is always
-set, so `kubectl get secrets -l app.kubernetes.io/managed-by=terraform-secret-sync`
+The label `app.kubernetes.io/managed-by: terraform-secretsync` is always
+set, so `kubectl get secrets -l app.kubernetes.io/managed-by=terraform-secretsync`
 lists every Secret this provider manages.
 
 ## Connecting to the cluster
@@ -86,7 +86,7 @@ The Kubernetes identity needs `get`, `create`, `update` and `delete` on
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: secret-sync
+  name: secretsync
   namespace: apps
 rules:
   - apiGroups: [""]
@@ -107,7 +107,7 @@ rules:
 - `key` (String) Data key for a single-value source. Ignored with fields, where each field is its own key. Defaults to "value".
 - `kubeconfig_context` (String) kubeconfig context to use. Defaults to the current context.
 - `kubeconfig_path` (String) Path to a kubeconfig. Falls back to KUBECONFIG, ~/.kube/config, then in-cluster config.
-- `labels` (Map of String) Labels to set on the Secret. app.kubernetes.io/managed-by=terraform-secret-sync is always added.
+- `labels` (Map of String) Labels to set on the Secret. app.kubernetes.io/managed-by=terraform-secretsync is always added.
 - `namespace` (String) Namespace. Defaults to "default". Changing it replaces the Secret.
 - `source` (Block, Optional) Where to read the secret value from. Exactly one of onepassword, bitwarden, aws_secretsmanager, aws_ssm, vault, gcp_secret_manager, azure_key_vault, or fields must be set. (see [below for nested schema](#nestedblock--source))
 - `type` (String) Secret type, e.g. Opaque or kubernetes.io/dockerconfigjson. Changing it replaces the Secret.

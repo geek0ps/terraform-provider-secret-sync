@@ -8,7 +8,7 @@ description: |-
 # Sources
 
 Every resource has a `source` block. Set exactly one source in it, or use
-[`fields`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/fields-and-templates)
+[`fields`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/fields-and-templates)
 to combine several. Each source authenticates on its own, so the source and
 the destination can be in different accounts, clouds or organisations.
 

@@ -20,7 +20,7 @@ func main() {
 	flag.Parse()
 
 	opts := providerserver.ServeOpts{
-		Address: "registry.terraform.io/geek0ps/secret-sync",
+		Address: "registry.terraform.io/geek0ps/secretsync",
 		Debug:   debug,
 	}
 

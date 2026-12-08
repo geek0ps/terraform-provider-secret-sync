@@ -31,7 +31,7 @@ func awsConfig(ctx context.Context, region, profile, assumeRoleARN string) (aws.
 	}
 	if assumeRoleARN != "" {
 		provider := stscreds.NewAssumeRoleProvider(sts.NewFromConfig(cfg), assumeRoleARN, func(o *stscreds.AssumeRoleOptions) {
-			o.RoleSessionName = "terraform-secret-sync"
+			o.RoleSessionName = "terraform-secretsync"
 		})
 		cfg.Credentials = aws.NewCredentialsCache(provider)
 	}

@@ -22,7 +22,7 @@ export AWS_PROFILE=prod
 ```
 
 The identity needs the permissions listed on the
-[`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/aws_secret#iam-permissions)
+[`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/aws_secret#iam-permissions)
 page.
 
 **1Password.** Create a
@@ -42,8 +42,8 @@ attribute, keeps the token out of Terraform state.
 terraform {
   required_providers {
     secretsync = {
-      source  = "geek0ps/secret-sync"
-      version = "~> 0.3"
+      source  = "geek0ps/secretsync"
+      version = "~> 0.4"
     }
     aws = {
       source = "hashicorp/aws"
@@ -119,6 +119,6 @@ the next time they start.
 
 ## Next steps
 
-- [Sources](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/sources): read from Vault, SSM, GCP or Azure instead.
-- [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/cross-account-aws).
-- [Running in CI](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/running-in-ci) on a schedule, so rotations propagate without anyone running Terraform.
+- [Sources](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/sources): read from Vault, SSM, GCP or Azure instead.
+- [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/cross-account-aws).
+- [Running in CI](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/running-in-ci) on a schedule, so rotations propagate without anyone running Terraform.

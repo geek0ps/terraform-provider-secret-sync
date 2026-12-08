@@ -14,7 +14,7 @@ resolving the source only happens in `Create()`/`Update()`, which only run on
 
 ```sh
 cd /home/julius/gresham/terraform-secrets-sync
-go build -o terraform-provider-secret-sync .
+go build -o terraform-provider-secretsync .
 ```
 
 (If Go isn't on your PATH: `export PATH=/home/julius/.local/go/bin:$PATH` — it

@@ -13,7 +13,7 @@ Parameter Store** as a `SecureString`, encrypted with KMS.
 Parameter Store is a good fit for configuration-style secrets read by ECS,
 Lambda and EC2. The Standard tier has no storage charge, where Secrets
 Manager charges per secret per month. Use
-[`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/aws_secret)
+[`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/aws_secret)
 instead if you need resource policies, cross-account reads by workloads, or
 values over 8 KB.
 

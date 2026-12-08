@@ -78,7 +78,7 @@ func (r *KubernetesSecretResource) Schema(_ context.Context, _ resource.SchemaRe
 				Default:     stringdefault.StaticString("value"),
 				Description: "Data key for a single-value source. Ignored with fields, where each field is its own key. Defaults to \"value\".",
 			},
-			"labels":      rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType, Description: "Labels to set on the Secret. app.kubernetes.io/managed-by=terraform-secret-sync is always added."},
+			"labels":      rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType, Description: "Labels to set on the Secret. app.kubernetes.io/managed-by=terraform-secretsync is always added."},
 			"annotations": rschema.MapAttribute{Optional: true, ElementType: tftypes.StringType, Description: "Annotations to set on the Secret."},
 			"kubeconfig_path": rschema.StringAttribute{
 				Optional:    true,
@@ -142,7 +142,7 @@ func (r *KubernetesSecretResource) push(ctx context.Context, m, _ *kubernetesSec
 		return err
 	}
 	labels := stringMap(ctx, m.Labels)
-	labels[managedByLabel] = "terraform-secret-sync"
+	labels[managedByLabel] = "terraform-secretsync"
 	ns, name := m.Namespace.ValueString(), m.Name.ValueString()
 	secrets := client.CoreV1().Secrets(ns)
 
@@ -155,7 +155,7 @@ func (r *KubernetesSecretResource) push(ctx context.Context, m, _ *kubernetesSec
 	existing, err := secrets.Get(ctx, name, metav1.GetOptions{})
 	switch {
 	case apierrors.IsNotFound(err):
-		if _, err := secrets.Create(ctx, desired, metav1.CreateOptions{FieldManager: "terraform-secret-sync"}); err != nil {
+		if _, err := secrets.Create(ctx, desired, metav1.CreateOptions{FieldManager: "terraform-secretsync"}); err != nil {
 			return fmt.Errorf("creating Secret %s/%s: %w", ns, name, err)
 		}
 	case err != nil:
@@ -163,7 +163,7 @@ func (r *KubernetesSecretResource) push(ctx context.Context, m, _ *kubernetesSec
 	default:
 		existing.Labels, existing.Annotations, existing.Data = desired.Labels, desired.Annotations, desired.Data
 		existing.StringData = nil
-		if _, err := secrets.Update(ctx, existing, metav1.UpdateOptions{FieldManager: "terraform-secret-sync"}); err != nil {
+		if _, err := secrets.Update(ctx, existing, metav1.UpdateOptions{FieldManager: "terraform-secretsync"}); err != nil {
 			return fmt.Errorf("updating Secret %s/%s: %w", ns, name, err)
 		}
 	}
