@@ -48,7 +48,7 @@ Each entry sets exactly one of:
 
 | Kind | Value |
 |---|---|
-| A source (`onepassword`, `bitwarden`, `aws_secretsmanager`, `aws_ssm`, `vault`, `gcp_secret_manager`, `azure_key_vault`) | Read from that store, with the same attributes as in the [Sources guide](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/sources). Inside `fields`, write them as attributes: `{ aws_ssm = { name = "..." } }`. |
+| A source (`onepassword`, `bitwarden`, `aws_secretsmanager`, `aws_ssm`, `vault`, `gcp_secret_manager`, `azure_key_vault`) | Read from that store, with the same attributes as in the [Sources guide](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/sources). Inside `fields`, write them as attributes: `{ aws_ssm = { name = "..." } }`. |
 | `literal` | A fixed string, used as-is. For values that aren't secret, such as a host name or protocol. |
 | `template` | A string built from other fields, using `${name}` placeholders. |
 

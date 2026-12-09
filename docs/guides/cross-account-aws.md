@@ -33,7 +33,7 @@ resource "secretsync_aws_secret" "replica" {
 
 Here Terraform runs as an identity in a third account (for example a CI role
 in a tooling account, 999999999999). It needs `sts:AssumeRole` on both roles.
-Sessions are named `terraform-secretsync`, which shows in CloudTrail.
+Sessions are named `terraform-secret-sync`, which shows in CloudTrail.
 
 ## Reader role, in the source account (111111111111)
 

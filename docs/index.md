@@ -22,8 +22,8 @@ holds the value, only a SHA-256 hash of it.
 terraform {
   required_providers {
     secretsync = {
-      source  = "geek0ps/secretsync"
-      version = "~> 0.4"
+      source  = "geek0ps/secret-sync"
+      version = "~> 0.3"
     }
   }
 }
@@ -84,13 +84,13 @@ or the two will overwrite each other.
 
 | Resource | Writes to |
 |---|---|
-| [`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/aws_secret) | AWS Secrets Manager |
-| [`secretsync_aws_ssm_parameter`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/aws_ssm_parameter) | AWS Systems Manager Parameter Store (SecureString) |
-| [`secretsync_gcp_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/gcp_secret) | Google Cloud Secret Manager |
-| [`secretsync_azure_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/azure_secret) | Azure Key Vault |
-| [`secretsync_oci_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/oci_secret) | Oracle Cloud Infrastructure Vault |
-| [`secretsync_kubernetes_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/kubernetes_secret) | A Kubernetes Secret |
-| [`secretsync_github_actions_secret`](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/resources/github_actions_secret) | A GitHub Actions repository or environment secret |
+| [`secretsync_aws_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/aws_secret) | AWS Secrets Manager |
+| [`secretsync_aws_ssm_parameter`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/aws_ssm_parameter) | AWS Systems Manager Parameter Store (SecureString) |
+| [`secretsync_gcp_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/gcp_secret) | Google Cloud Secret Manager |
+| [`secretsync_azure_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/azure_secret) | Azure Key Vault |
+| [`secretsync_oci_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/oci_secret) | Oracle Cloud Infrastructure Vault |
+| [`secretsync_kubernetes_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/kubernetes_secret) | A Kubernetes Secret |
+| [`secretsync_github_actions_secret`](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/resources/github_actions_secret) | A GitHub Actions repository or environment secret |
 
 ## Sources
 
@@ -107,8 +107,8 @@ Every resource has the same `source` block. Set exactly one of these:
 | `azure_key_vault` | Azure Key Vault |
 | `fields` | Several of the above, plus fixed and templated values, combined into one JSON object |
 
-The [Sources guide](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/sources) covers each one with its authentication
-options, and [Combining values with fields](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/fields-and-templates)
+The [Sources guide](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/sources) covers each one with its authentication
+options, and [Combining values with fields](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/fields-and-templates)
 covers `fields`.
 
 ## Authentication
@@ -140,20 +140,10 @@ encrypted backend (for example S3 with SSE-KMS) either way.
 A hash of a short or guessable value can be brute-forced. Treat state as
 sensitive even though it holds no secret values.
 
-## Moving from geek0ps/secret-sync
-
-Versions up to 0.3.2 were published as `geek0ps/secret-sync`. Resource names
-and arguments are unchanged; change `source` to `"geek0ps/secretsync"`, run
-`terraform init -upgrade`, then:
-
-```sh
-terraform state replace-provider registry.terraform.io/geek0ps/secret-sync registry.terraform.io/geek0ps/secretsync
-```
-
 ## Guides
 
-- [Getting started on AWS](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/getting-started)
-- [Sources](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/sources)
-- [Combining values with fields](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/fields-and-templates)
-- [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/cross-account-aws)
-- [Running in CI](https://registry.terraform.io/providers/geek0ps/secretsync/latest/docs/guides/running-in-ci)
+- [Getting started on AWS](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/getting-started)
+- [Sources](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/sources)
+- [Combining values with fields](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/fields-and-templates)
+- [Syncing across AWS accounts](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/cross-account-aws)
+- [Running in CI](https://registry.terraform.io/providers/geek0ps/secret-sync/latest/docs/guides/running-in-ci)

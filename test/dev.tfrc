@@ -1,6 +1,6 @@
 provider_installation {
   dev_overrides {
-    "geek0ps/secretsync" = "/home/julius/gresham/terraform-secrets-sync"
+    "geek0ps/secret-sync" = "/home/julius/gresham/terraform-secrets-sync"
   }
   direct {}
 }
